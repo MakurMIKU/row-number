@@ -1,6 +1,0 @@
-{
-  "version": 2,
-  "name": "paipai-queue",
-  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }],
-  "functions": { "api/index.js": { "maxDuration": 10 } }
-}
