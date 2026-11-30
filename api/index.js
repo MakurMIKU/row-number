@@ -18,7 +18,7 @@ const ADMIN_PASS = ENV.ADMIN_PASS || 'admin888';
 const SESSION_MINUTES = 30;
 const TICKET_VALID_MINUTES = 120;
 const COOKIE_NAME = 'mkq_sess';
-const DB_FILE = ENV.DB_FILE || path.join(__dirname, '..', '.data', 'db.json');
+const DB_FILE = ENV.DB_FILE || path.join(__dirname, '..', 'public', '.data', 'db.json');
 
 /* ============ 存储层：有 KV 用 KV，没有就用本地文件 ============ */
 let kvRest = null;
@@ -192,10 +192,26 @@ const FEATURES=[{id:'login',min:0,icon:'🔑',name:'登录账号'},{id:'register
  {id:'keys-gen',min:2,icon:'➕',name:'生成秘钥'},{id:'keys-view',min:2,icon:'🗝',name:'秘钥仓库'},{id:'audit',min:2,icon:'📜',name:'操作记录'},
  {id:'set-role',min:3,icon:'👑',name:'提权 / 降级'},{id:'del-user',min:3,icon:'🗑',name:'删除账号'}];
 const ROLE_CN={0:'访客',1:'普通用户',2:'管理员',3:'ROOT'};
-function accLevel(u){if(u===ROOT_USER)return 3;if(u===ADMIN_USER)return 2;const a=loadLocal().accounts[u];return a?(a.level||1):1;}
+function accLevel(u){if(u===ROOT_USER)return 3;if(u===ADMIN_USER)return 2;const a=loadLocal().accounts[u];const l=Number(a&&a.level);return l>=1&&l<=3?l:1;}
 function accList(db,me){const ml=accLevel(me);return Object.values(db.accounts).filter(a=>accLevel(a.user)<ml).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)).map(a=>({username:a.user,level:accLevel(a.user),roleCn:ROLE_CN[accLevel(a.user)],pass:a.pass,disabled:!!a.disabled,createdAt:a.createdAt||0,lastLoginAt:a.lastLoginAt||0}));}
 function ago(t){if(!t)return'—';const d=Math.max(0,now()-t);if(d<60000)return'刚刚';if(d<3600000)return Math.floor(d/60000)+'分钟前';if(d<86400000)return Math.floor(d/3600000)+'小时前';return Math.floor(d/86400000)+'天前';}
 async function addAudit(s,act,target){try{const db=await readDB();if(!db.logs)db.logs=[];db.logs.unshift({at:now(),by:s.data.user,act,target:target||''});db.logs=db.logs.slice(0,300);await writeDB(db);}catch(e){}}
+function nextNo(db, lv){ db.seq = (db.seq || 0) + 1; return db.seq; }
+function listTickets(db, me){
+  const out = Object.values(db.tickets || {}).filter(t => t.state === 'waiting' || t.state === 'called');
+  sweepDb(db);
+  return out.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))
+    .filter(t => !me || t.user === me)
+    .map(t => Object.assign({}, t, { display: String(t.no).padStart(3, '0') }));
+}
+function sweepDb(db){
+  const t0 = now(); let dirty = false;
+  for (const t of Object.values(db.tickets || {})) {
+    if (t.state === 'waiting' && t.expiresAt && t.expiresAt < t0) { t.state = 'expired'; t.doneAt = t0; dirty = true; }
+  }
+  return dirty;
+}
+function sweep(db){ if (sweepDb(db)) writeDB(db); }
 function ticketView(t,settings,all){const p=publicTicket(t,settings);const q=all||listTickets(loadLocal(),null);return{...p,no:p.display,name:p.user,ahead:Math.max(0,q.filter(x=>x.state==='waiting'&&x.createdAt<t.createdAt&&x.level>=(t.level||0)).length)};}
 
 const routes = {
@@ -205,7 +221,7 @@ const routes = {
     send(res, 200, {
       ok: true,
       me: s ? { user: s.data.user, isRoot: s.data.user === ROOT_USER, isAdmin: s.data.user === ADMIN_USER } : null,
-      level: levelRank(s ? s.data.user : ''),
+      level: s ? accLevel(s.data.user) : 0,
       count: Object.keys(db.accounts).length,
       storage: getKv() ? 'kv' : 'file'
     });
@@ -236,9 +252,11 @@ const routes = {
       ok: true,
       user,
       role: level,
-      level: level === 'root' ? 99 : level === 'admin' ? 98 : (acc ? acc.level : 0),
+      level: accLevel(user),
+      roleCn: ROLE_CN[accLevel(user)],
+      token: sid,
       account: acc ? publicAccount(acc) : null
-    }, { 'Set-Cookie': cookieHeader(sid) });
+    }, { 'Set-Cookie': COOKIE_NAME + '=' + encodeURIComponent(sid) + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800' });
   },
 
   'GET /api/me': async (req, res) => {
@@ -246,12 +264,11 @@ const routes = {
     if (!s) return send(res, 401, { err: '未登录' });
     const db = await readDB();
     const acc = db.accounts[s.data.user] || null;
-    const rank = levelRank(s.data.user);
     send(res, 200, {
       ok: true,
-      user: { username: s.data.user, nick: (loadLocal().accounts[s.data.user]||{}).nick || '', disabled: !!(loadLocal().accounts[s.data.user]||{}).disabled, role: s.data.role, level: acc ? (acc.level ?? 1) : (rank >= 3 ? 3 : rank >= 2 ? 2 : 1), pass: acc ? acc.pass : null, disabled: acc ? !!acc.disabled : false },
+      user: { username: s.data.user, nick: '', role: s.data.role, roleCn: ROLE_CN[accLevel(s.data.user)], level: accLevel(s.data.user), pass: acc ? acc.pass : null, disabled: acc ? !!acc.disabled : false },
       open: !!(db.settings && db.settings.open),
-      level: acc ? (acc.level ?? 1) : (rank >= 3 ? 3 : rank >= 2 ? 2 : 1)
+      level: accLevel(s.data.user)
     });
   },
 
@@ -481,7 +498,7 @@ const routes = {
     db.accounts[user] = { user, pass: hash(pass), level: 1, disabled: false, createdAt: now(), lastLoginAt: now(), createdBy: 'register' };
     await writeDB(db);
     const sid = makeSession(user, 'user');
-    send(res, 200, { ok: true, user: { username: user, level: 1, role: 'user' } }, { 'Set-Cookie': cookieHeader(sid) });
+    send(res, 200, { ok: true, token: sid, user: { username: user, level: 1, role: 'user', roleCn: ROLE_CN[1] } }, { 'Set-Cookie': COOKIE_NAME + '=' + encodeURIComponent(sid) + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800' });
   },
 
   'POST /api/logout': async (req, res) => {
@@ -710,5 +727,5 @@ if (require.main === module) {
       res.writeHead(404); res.end('index.html not found');
     }
   });
-  srv.listen(3000, () => console.log('http://localhost:3000'));
+  srv.listen(process.env.PORT||3000, () => console.log('http://localhost:3000'));
 }
