@@ -108,7 +108,7 @@ function bindAuth(){
   else if(!user||!pass)return toast('请填写用户名和密码','e');
   b.disabled=true;b.innerHTML='<span class="spin"></span>';
   try{const j=await call(auth==='reg'?'/api/register':'/api/login',{user,pass,key:$('#key')?$('#key').value.trim():undefined});
-   ME=j;tab='take';await refresh();render();}catch(e){toast(e.message,'e');b.disabled=false;b.textContent=auth==='reg'?'注册并进入':'登录';}};
+   ME=j.auth||null;saveMe();netFail=0;netTip('');tab='take';ST=Object.assign({},ST,{auth:ME});render();await bootSilent();}catch(e){toast(e.message,'e');b.disabled=false;b.textContent=auth==='reg'?'注册并进入':'登录';}};
  $('#authBtn').onclick=e=>go(e.target);
  $('#pass').onkeydown=e=>{if(e.key==='Enter')go($('#authBtn'));};
 }
@@ -300,7 +300,16 @@ async function loadAdmin(){const el=$('#adArea');if(!el)return;try{el.innerHTML=
 
 /* ===== 启动 ===== */
 async function refresh(){try{ST=await call('/api/status');}catch(e){ST={open:false,notice:'',queue:[],my:null};}}
-async function bootSilent(){try{const j=await call('/api/status');ME=j.me;ST=j;}catch(e){ME=null;}}
+let netFail=0;
+function netTip(txt){let d=document.querySelector('#netTip');if(!txt){if(d)d.remove();return;}if(!d){d=document.createElement('div');d.id='netTip';d.className='msg w';d.style.cssText='position:fixed;left:14px;right:14px;top:calc(env(safe-area-inset-top) + 10px);z-index:99;margin:0';document.body.appendChild(d);}d.textContent=txt;}
+/* 先信任客户端：先用本地记住的身份显示；服务器结果不一致才纠正；网络失败不立即退出 */
+async function bootSilent(){const cache=loadMe();if(cache&&!ME)ME=cache;
+ try{const j=await call('/api/status');netFail=0;netTip('');
+  const srv=(j&&j.auth&&j.auth.user)?j.auth:null;
+  if(!srv){if(ME){ME=null;saveMe();render();}return;}
+  const same=ME&&ME.user===srv.user&&ME.level===srv.level&&ME.disabled===srv.disabled&&(ME.authVersion||1)===(srv.authVersion||1);
+  if(!same){ME=srv;saveMe();render();}
+ }catch(e){netFail++;if(netFail>=3&&ME){ME=null;saveMe();netTip('');render();}else netTip('网络不稳，先用本地状态显示（连续 3 次失败才退出登录）');}}
 async function render(){
  setPill();const app=$('#app');
  if(!ME||ME.disabled){app.innerHTML=ME&&ME.disabled?`<div class="card"><div class="msg e">账号已被禁用，请联系管理员</div><button class="btn ghost" id="logoutBtn">退出登录</button></div>
