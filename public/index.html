@@ -1,673 +1,327 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-<meta charset="UTF-8">
+<html lang="zh-CN"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#0b0d14">
-<title>取号排队</title>
-<style>
+<title>取号排队</title><style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-:root{
-  --bg:#0b0d14; --card:#151927; --card2:#1c2133; --line:#262c42;
-  --txt:#eef1f8; --sub:#8b93ab; --pri:#5b8cff; --pri2:#7c6bff;
-  --ok:#25c281; --warn:#ffb43d; --bad:#ff5a6e; --gold:#ffd166;
-}
-body{background:var(--bg);color:var(--txt);font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
-  padding:env(safe-area-inset-top) 14px calc(env(safe-area-inset-bottom) + 40px);max-width:720px;margin:0 auto;min-height:100vh}
-.wrap{position:relative;z-index:1}
-/* 背景光斑 */
-body:before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
-  background:radial-gradient(680px 340px at 15% -8%,rgba(91,140,255,.20),transparent 60%),
-             radial-gradient(520px 300px at 100% 8%,rgba(124,107,255,.16),transparent 60%)}
-.hd{display:flex;align-items:center;justify-content:space-between;padding:18px 2px 12px}
-.logo{font-size:19px;font-weight:800;letter-spacing:.5px;display:flex;align-items:center;gap:8px}
-.logo i{font-style:normal;font-size:22px}
-/* 状态胶囊 */
-.pill{display:inline-flex;align-items:center;gap:7px;padding:6px 13px;border-radius:999px;font-size:12.5px;font-weight:700;
-  border:1px solid var(--line);background:var(--card)}
+:root{--bg:#0b0d14;--card:#151927;--card2:#1c2133;--line:#262c42;--txt:#eef1f8;--sub:#8b93ab;--pri:#5b8cff;--pri2:#7c6bff;--ok:#25c281;--warn:#ffb43d;--bad:#ff5a6e;--gold:#ffd166}
+body{background:var(--bg);color:var(--txt);font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;padding:env(safe-area-inset-top) 14px calc(env(safe-area-inset-bottom) + 70px);max-width:720px;margin:0 auto;min-height:100vh}
+body:before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(680px 340px at 15% -8%,rgba(91,140,255,.20),transparent 60%),radial-gradient(520px 300px at 100% 8%,rgba(124,107,255,.16),transparent 60%)}
+.hd{display:flex;align-items:center;justify-content:space-between;padding:18px 2px 12px;position:relative;z-index:1}
+.logo{font-size:19px;font-weight:800}.logo i{font-style:normal;font-size:22px}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:6px 13px;border-radius:999px;font-size:12.5px;font-weight:700;border:1px solid var(--line);background:var(--card)}
 .pill b{width:7px;height:7px;border-radius:50%;background:var(--sub);display:block}
-.pill.on{border-color:rgba(37,194,129,.45);background:rgba(37,194,129,.12);color:#7cf3bf}
-.pill.on b{background:var(--ok);box-shadow:0 0 0 4px rgba(37,194,129,.16);animation:bp 1.6s infinite}
-.pill.off{border-color:rgba(255,90,110,.4);background:rgba(255,90,110,.1);color:#ff98a6}
-.pill.off b{background:var(--bad)}
-@keyframes bp{50%{box-shadow:0 0 0 8px rgba(37,194,129,0)}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px}
+.pill.on{border-color:rgba(37,194,129,.45);background:rgba(37,194,129,.12);color:#7cf3bf}.pill.on b{background:var(--ok)}
+.pill.off{border-color:rgba(255,90,110,.4);background:rgba(255,90,110,.1);color:#ff98a6}.pill.off b{background:var(--bad)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px;position:relative;z-index:1}
 .card.hi{background:linear-gradient(165deg,#1b2340,#141727);border-color:#2c3557}
 h2{font-size:16px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
 h2 span.n{margin-left:auto;font-size:12px;font-weight:600;color:var(--sub)}
 label{display:block;font-size:12.5px;color:var(--sub);margin:12px 0 6px;font-weight:600}
-input,select{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:#0f1220;color:var(--txt);
-  font-size:16px;outline:none;font-family:inherit;transition:.15s}
+input,select{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:#0f1220;color:var(--txt);font-size:16px;outline:none;font-family:inherit}
 input:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(91,140,255,.14)}
-input:disabled{opacity:.5}
-.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:1.5px;text-transform:uppercase}
-.btn{width:100%;padding:14px;border:0;border-radius:13px;background:var(--pri);color:#fff;font-size:15.5px;font-weight:700;
-  font-family:inherit;cursor:pointer;transition:.15s;margin-top:14px}
-.btn:active{transform:scale(.98)}
-.btn:disabled{opacity:.45;cursor:not-allowed}
-.btn.g{background:linear-gradient(135deg,var(--pri),var(--pri2))}
-.btn.ok{background:var(--ok)}
-.btn.warn{background:var(--warn);color:#2a1c00}
-.btn.bad{background:var(--bad)}
-.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--sub)}
+.mono{font-family:ui-monospace,Menlo,monospace;letter-spacing:1px}
+.btn{width:100%;padding:14px;border:0;border-radius:13px;background:var(--pri);color:#fff;font-size:15.5px;font-weight:700;font-family:inherit;cursor:pointer;transition:.15s;margin-top:14px}
+.btn:active{transform:scale(.98)}.btn:disabled{opacity:.45}
+.btn.g{background:linear-gradient(135deg,var(--pri),var(--pri2))}.btn.ok{background:var(--ok)}.btn.warn{background:var(--warn);color:#2a1c00}.btn.bad{background:var(--bad)}.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--sub)}
 .btn.sm{padding:9px 12px;font-size:13px;margin-top:0;border-radius:10px;width:auto;white-space:nowrap}
-.row{display:flex;gap:8px;flex-wrap:wrap}
-.row .btn{flex:1}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row .btn{flex:1}
 .msg{padding:11px 14px;border-radius:11px;font-size:13.5px;margin-bottom:12px;line-height:1.55}
 .msg.e{background:rgba(255,90,110,.12);border:1px solid rgba(255,90,110,.32);color:#ff98a6}
 .msg.s{background:rgba(37,194,129,.12);border:1px solid rgba(37,194,129,.32);color:#7cf3bf}
 .msg.w{background:rgba(255,180,61,.12);border:1px solid rgba(255,180,61,.32);color:#ffd08a}
-.hide{display:none!important}
-.muted{color:var(--sub);font-size:13px}
-.tabs{display:flex;gap:6px;background:var(--card);padding:5px;border-radius:14px;border:1px solid var(--line);margin-bottom:14px;overflow-x:auto}
-.tab{flex:1;min-width:max-content;padding:9px 14px;border:0;background:transparent;color:var(--sub);font:700 13.5px inherit;
-  border-radius:10px;cursor:pointer;white-space:nowrap}
-.tab.a{background:var(--card2);color:var(--txt)}
-/* 我的号 */
+.hide{display:none!important}.muted{color:var(--sub);font-size:13px}
 .mytk{text-align:center;padding:8px 0 4px}
-.mytk .no{font-size:74px;font-weight:900;line-height:1;letter-spacing:-3px;
-  background:linear-gradient(140deg,#fff,#8fb4ff 55%,#7c6bff);-webkit-background-clip:text;background-clip:text;color:transparent}
-.mytk .lb{font-size:12.5px;color:var(--sub);letter-spacing:3px;margin-top:6px;font-weight:700}
-.stat{display:flex;gap:10px;margin-top:16px}
-.stat div{flex:1;background:var(--card2);border-radius:12px;padding:11px 8px;text-align:center}
-.stat b{display:block;font-size:21px;font-weight:800}
-.stat s{display:block;text-decoration:none;font-size:11.5px;color:var(--sub);margin-top:2px}
-/* 队列 */
+.mytk .no{font-size:70px;font-weight:900;line-height:1;background:linear-gradient(140deg,#fff,#8fb4ff 55%,#7c6bff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.mytk .lb{font-size:12px;color:var(--sub);letter-spacing:3px;margin-top:6px;font-weight:700}
 .qlist{display:flex;flex-direction:column;gap:8px}
 .qi{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:13px;background:var(--card2);border:1px solid transparent}
 .qi.me{border-color:rgba(91,140,255,.5);background:rgba(91,140,255,.1)}
-.qi .n{font-size:20px;font-weight:800;min-width:36px;color:#9fb8ff}
+.qi .n{font-size:13px;font-weight:800;min-width:30px;color:#9fb8ff}
 .qi .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qi .tm{font-size:11.5px;color:var(--sub)}
-.qi .sub2{font-size:11px;color:var(--sub);margin-top:1px}
-.acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
-.mini{padding:6px 11px;font-size:12px;border-radius:9px;border:1px solid var(--line);background:var(--card2);color:var(--sub);
-  font-family:inherit;cursor:pointer;font-weight:600}
-.mini:active{transform:scale(.95)}
-.mini.d{color:#ff98a6;border-color:rgba(255,90,110,.3)}
-.mini.p{color:#7cf3bf;border-color:rgba(37,194,129,.3)}
-.mini.r{color:var(--gold);border-color:rgba(255,209,102,.3)}
-.empty{text-align:center;padding:30px 10px;color:var(--sub);font-size:13.5px}
-/* 账号表 */
+.empty{text-align:center;padding:26px 10px;color:var(--sub);font-size:13.5px}
 .utb{display:flex;flex-direction:column;gap:9px}
 .ur{background:var(--card2);border-radius:13px;padding:12px 14px;border:1px solid var(--line)}
 .ur.off{opacity:.45}
-.u1{display:flex;align-items:center;gap:9px}
-.un{font-weight:700;font-size:15px}
-.tag{font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:7px;letter-spacing:.5px}
-.t3{background:rgba(255,209,102,.16);color:var(--gold);border:1px solid rgba(255,209,102,.35)}
-.t2{background:rgba(124,107,255,.16);color:#b8a9ff;border:1px solid rgba(124,107,255,.35)}
-.t1{background:rgba(139,147,171,.14);color:var(--sub);border:1px solid var(--line)}
-.t-dis{background:rgba(255,90,110,.14);color:#ff98a6;border:1px solid rgba(255,90,110,.3)}
-.u2{font-size:11.5px;color:var(--sub);margin-top:5px;word-break:break-all}
-.pwbox{margin-top:9px;padding:10px 12px;border-radius:10px;background:#0f1220;border:1px dashed rgba(255,209,102,.4);
-  display:flex;align-items:center;gap:10px}
-.pwbox code{flex:1;font-family:ui-monospace,Menlo,monospace;font-size:15px;color:var(--gold);letter-spacing:1px;word-break:break-all}
-/* 秘钥 */
-.kg{display:flex;flex-direction:column;gap:8px}
-.kr{background:var(--card2);border-radius:12px;padding:11px 13px;display:flex;align-items:center;gap:10px;border:1px solid var(--line)}
-.kr .id{font-family:ui-monospace,Menlo,monospace;font-size:13px;letter-spacing:.8px;flex:1;font-weight:600}
+.u1{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.un{font-weight:700;font-size:15px}
+.tag{font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:7px}
+.t3{background:rgba(255,209,102,.16);color:var(--gold)}.t2{background:rgba(124,107,255,.16);color:#b8a9ff}.t1{background:rgba(139,147,171,.14);color:var(--sub)}.t-dis{background:rgba(255,90,110,.14);color:#ff98a6}
+.u2{font-size:12px;color:var(--sub);margin-top:5px;word-break:break-all}
+.uv{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12.5px}.uv code{flex:1;font-family:Menlo,monospace;color:var(--gold);word-break:break-all}
+.acts{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}
+.mini{padding:6px 11px;font-size:12px;border-radius:9px;border:1px solid var(--line);background:var(--card2);color:var(--sub);font-family:inherit;cursor:pointer;font-weight:600}
+.mini:active{transform:scale(.95)}.mini.d{color:#ff98a6;border-color:rgba(255,90,110,.3)}.mini.p{color:#7cf3bf;border-color:rgba(37,194,129,.3)}
+.kr{display:flex;align-items:center;gap:10px;background:var(--card2);border-radius:12px;padding:11px 13px;border:1px solid var(--line);margin-bottom:8px}
+.kr .id{font-family:Menlo,monospace;font-size:13px;flex:1;word-break:break-all}
 .kr .who{font-size:11px;color:var(--sub);margin-top:3px}
 .st{font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:7px;white-space:nowrap}
-.s-free{background:rgba(37,194,129,.15);color:#7cf3bf}
-.s-sealed{background:rgba(139,147,171,.15);color:var(--sub)}
-.s-void{background:rgba(255,90,110,.13);color:#ff98a6}
-.keys-out{background:#0f1220;border:1px solid rgba(37,194,129,.35);border-radius:12px;padding:13px;margin-top:12px}
-.keys-out code{display:block;font-family:ui-monospace,Menlo,monospace;font-size:15px;color:#7cf3bf;letter-spacing:1.2px;
-  padding:5px 0;border-bottom:1px dashed #232a40}
-.keys-out code:last-child{border:0}
-.fbar{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;background:rgba(15,18,32,.94);
-  backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:8px 6px calc(8px + env(safe-area-inset-bottom))}
-.fb{flex:1;border:0;background:transparent;color:var(--sub);font:600 11px inherit;display:flex;flex-direction:column;
-  align-items:center;gap:3px;cursor:pointer;padding:2px 0}
-.fb i{font-style:normal;font-size:19px;line-height:1}
-.fb.a{color:var(--pri)}
-.lvbar{display:flex;gap:5px;margin-bottom:12px}
-.lvbar div{flex:1;text-align:center;font-size:10.5px;padding:6px 2px;border-radius:8px;background:var(--card);
-  border:1px solid var(--line);color:var(--sub);font-weight:700}
-.lvbar div.cur{background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff;border-color:transparent}
-.lvbar div b{display:block;font-size:13px}
-.spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.25);border-top-color:#fff;
-  border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px}
+.s-free{background:rgba(37,194,129,.15);color:#7cf3bf}.s-used{background:rgba(139,147,171,.15);color:var(--sub)}
+.fbar{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;background:rgba(15,18,32,.94);backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:8px 6px calc(8px + env(safe-area-inset-bottom))}
+.fb{flex:1;border:0;background:transparent;color:var(--sub);font:600 11px inherit;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;padding:2px 0}
+.fb i{font-style:normal;font-size:19px;line-height:1}.fb.a{color:var(--pri)}
+.mask{position:fixed;inset:0;z-index:50;background:rgba(5,6,12,.66);display:flex;align-items:center;justify-content:center;padding:18px}
+.dlg{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;width:100%;max-width:420px;max-height:86vh;overflow:auto}
+.dlg h3{font-size:16px;margin-bottom:6px}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px}
 @keyframes sp{to{transform:rotate(360deg)}}
-.dl{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px dashed #232a40;font-size:12.5px}
-.dl:last-child{border:0}
-.dl b{color:var(--txt);font-weight:600}
-.dl s{text-decoration:none;color:var(--sub);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-</style>
-</head>
-<body>
-<div class="wrap">
-
-  <div class="hd">
-    <div class="logo"><i>🎫</i> 取号排队</div>
-    <span class="pill off" id="pill"><b></b><span>连接中…</span></span>
-  </div>
-
-  <div id="app"></div>
-</div>
-
+</style></head><body>
+<div class="hd"><div class="logo"><i>🎫</i> 取号排队</div><span class="pill off" id="pill"><b></b><span>连接中…</span></span></div>
+<div id="app" style="position:relative;z-index:1"></div>
+<div id="modal"></div>
 <script>
-/* ================= 全局 ================= */
-const API = p => p;
-const LEVELFALLBACK = { guest: 0, user: 1, admin: 2, root: 3 };
-let TOKEN = localStorage.getItem('pp_token') || '';
-let ME = null, ST = { open: false, total: 0, notice: '' };
-let timer = null, curTab = 'home', admTab = 'queue', keyFilter = 'all';
-/* 功能清单：id / 最低等级 / 图标 / 名称，与后端 FEATURES 一致（后端会下发权威列表） */
-const FEATLIST = [
-  ['login', 0, '🔑', '登录账号'], ['register', 0, '🎉', '秘钥注册'], ['status', 0, '📡', '查看取号状态'],
-  ['take', 1, '🎫', '取号 / 放弃号'], ['queue', 1, '📋', '排队列表'], ['me', 1, '👤', '我的账号'],
-  ['q-manage', 2, '⏱', '队列管理'], ['toggle', 2, '🔔', '开关取号'], ['notice', 2, '📢', '公告'],
-  ['accounts', 2, '👥', '账号管理'], ['see-pass', 2, '🕶', '查看下级密码'], ['pass-edit', 2, '🔧', '改密 / 禁用'],
-  ['keys-gen', 2, '➕', '生成秘钥'], ['keys-view', 2, '🗝', '秘钥仓库'], ['audit', 2, '📜', '操作记录'],
-  ['setrole', 3, '👑', '任免管理员'], ['deluser', 3, '🗑', '删除账号'],
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LV={0:'访客',1:'普通用户',2:'管理员',3:'ROOT'};
+let ME=null,ST={open:true,notice:'',queue:[],my:null},tab='take',auth='login',poller=null;
+
+async function call(p,b){const r=await fetch(p,{method:b?'POST':'GET',headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined});
+ const j=await r.json().catch(()=>({err:'网络异常'}));if(!r.ok||j.err)throw new Error(j.err||'请求失败');return j;}
+function toast(m,t,ms){const d=document.createElement('div');d.className='msg '+(t||'s');
+ d.style.cssText='position:fixed;left:14px;right:14px;top:calc(env(safe-area-inset-top) + 12px);z-index:99;margin:0;box-shadow:0 8px 30px rgba(0,0,0,.5)';
+ d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),ms||2500);}
+function fmt(ts){if(!ts)return'';const d=new Date(ts),p=n=>String(n).padStart(2,'0');return`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;}
+function copy(t){navigator.clipboard?.writeText(t).then(()=>toast('已复制')).catch(()=>toast('复制失败，请长按选中','w'));}
+function closeModal(){$('#modal').innerHTML='';}
+function modal(html){$('#modal').innerHTML=`<div class="mask" id="mask"><div class="dlg">${html}</div></div>`;
+ $('#mask').onclick=e=>{if(e.target.id==='mask')closeModal();};}
+function confirmBox(title,text,fn,danger){
+ modal(`<h3>${esc(title)}</h3><div class="muted" style="margin:8px 0 4px">${text}</div>
+  <div class="row"><button class="btn ghost" id="cNo">取消</button><button class="btn ${danger?'bad':''}" id="cYes">确认</button></div>`);
+ $('#cNo').onclick=closeModal;
+ $('#cYes').onclick=async b=>{b.disabled=true;try{await fn();closeModal();}catch(e){toast(e.message,'e');b.disabled=false;b.textContent='确认';}};}
+function setPill(){const p=$('#pill');p.className='pill '+(ST.open?'on':'off');p.querySelector('span').textContent=ST.open?'正在取号':'暂停取号';}
+
+/* ===== 登录 / 注册 ===== */
+function authHTML(){
+ const reg=auth==='reg';
+ return `<div class="card"><h2>${reg?'🎉 秘钥注册':'🔑 登录'}</h2>
+ ${reg?`<label>秘钥</label><input id="key" class="mono" placeholder="PP-XXXX-XXXX" autocomplete="off">`:''}
+ <label>用户名</label><input id="user" autocomplete="username">
+ <label>密码</label><input id="pass" type="password" autocomplete="${reg?'new-password':'current-password'}" placeholder="至少 6 位">
+ <button class="btn g" id="authBtn">${reg?'注册并进入':'登录'}</button>
+ <button class="btn ghost" id="swapBtn" style="margin-top:10px">${reg?'已有账号？去登录':'没有账号？用秘钥注册'}</button></div>`;
+}
+function bindAuth(){
+ $('#swapBtn').onclick=()=>{auth=auth==='reg'?'login':'reg';render();};
+ const go=async b=>{const user=$('#user').value.trim(),pass=$('#pass').value;
+  if(auth==='reg'){const key=$('#key').value.trim();if(!key||!user||!pass)return toast('请完整填写','e');}
+  else if(!user||!pass)return toast('请填写用户名和密码','e');
+  b.disabled=true;b.innerHTML='<span class="spin"></span>';
+  try{const j=await call(auth==='reg'?'/api/register':'/api/login',{user,pass,key:$('#key')?$('#key').value.trim():undefined});
+   ME=j;tab='take';await refresh();render();}catch(e){toast(e.message,'e');b.disabled=false;b.textContent=auth==='reg'?'注册并进入':'登录';}};
+ $('#authBtn').onclick=e=>go(e.target);
+ $('#pass').onkeydown=e=>{if(e.key==='Enter')go($('#authBtn'));};
+}
+function viewAuth(){return authHTML();}
+
+/* ===== 取号页 ===== */
+function queueHTML(){
+ if(!ST.queue.length)return '<div class="empty">还没人排队</div>';
+ return '<div class="qlist">'+ST.queue.map(t=>`<div class="qi ${t.mine?'me':''}">
+  <div class="n">第 ${t.pos} 位</div>
+  <div style="flex:1;min-width:0"><div class="nm">${esc(t.user)}${t.mine?'（我）':''}</div>
+  <div class="tm">${fmt(t.at)}</div></div>
+  ${(ME&&ME.level>=2)?`<button class="mini p" data-done="${t.no}">消号</button>`:''}
+  ${(t.mine||(ME&&ME.level>=2))?`<button class="mini d" data-cancel="${t.no}">${t.mine?'移出队列':'移除'}</button>`:''}
+ </div>`).join('')+'</div>';
+}
+function viewTake(){
+ const canAd=ME&&ME.level>=2;
+ return `<div class="card hi"><h2>🎫 取号排队 <span class="n">${ST.queue.length} 人在排</span></h2>
+  ${ST.notice?`<div class="msg w">📢 ${esc(ST.notice)}</div>`:''}
+  ${ST.my?`<div class="mytk"><div class="no">${esc(ST.my.no)}</div><div class="lb">我 的 号 · 第 ${ST.my.pos} 位</div></div>`
+   :(ME&&ME.level>=1)?`<div class="empty">${ST.open?'点下面按钮取一个号':'当前暂停取号'}</div>`:`<div class="empty">登录后即可取号</div>`}
+  ${ME&&ME.level>=1&&!ST.my?`<button class="btn ok" id="takeBtn" ${ST.open?'':'disabled'}>立即取号</button>`:''}
+  ${canAd?`<button class="btn ${ST.open?'warn':'ok'}" id="toggleBtn">${ST.open?'⏸ 关闭取号':'▶ 开启取号'}</button>`:''}
+  ${canAd?`<div class="row" style="margin-top:8px"><button class="btn ghost sm" id="nextBtn">叫下一个</button><button class="btn ghost sm" id="resetBtn">🧹 清空队列</button></div>`:''}
+ </div>
+ <div class="card"><h2>📋 排队列表</h2>${queueHTML()}</div>`;
+}
+
+/* ===== 我的 ===== */
+async function usersHTML(){
+ const j=await call('/api/admin/users');
+ return j.list.map(u=>{
+  const tags=`<span class="tag t${u.level}">${LV[u.level]}</span>${u.disabled?'<span class="tag t-dis">已禁用</span>':''}`;
+  const info=`<div class="u1"><span class="un">${esc(u.user)}</span>${tags}<span class="u2">${u.level} · ${LV[u.level]}</span></div>
+   <div class="u2">密码：${esc(u.pass)}</div>
+   <div class="uv"><span>秘钥：</span><code>${u.key?esc(u.key):(u.keyUsed?'（已使用）':'（无）')}</code>
+   ${u.key?`<button class="mini" data-copy="${esc(u.key)}">复制</button>`:(u.keyUsed?`<button class="mini" data-reissue="${esc(u.user)}">补发秘钥</button>`:'')}</div>`;
+  const acts=`<div class="acts">
+   ${ME.level>=3&&u.user!=='root'?`<button class="mini p" data-role="${esc(u.user)}" data-lv="${u.level}">🔁 修改权限</button>`:''}
+   ${u.user!=='root'&&(ME.level>=2||u.level<ME.level)?`<button class="mini" data-reset="${esc(u.user)}">🔄 重置密码</button>`:''}
+   ${u.user!=='root'&&ME.level>=2?`<button class="mini d" data-del="${esc(u.user)}">🗑 删除账户</button>`:''}</div>`;
+  return `<div class="ur ${u.disabled?'off':''}">${info}${u.user!=='root'&&(ME.level>=2||u.level<ME.level)?acts:''}</div>`;
+ }).join('')||'<div class="empty">暂无下属账号</div>';
+}
+async function keysHTML(){if(ME.level<2)return '';
+ const j=await call('/api/admin/keys');
+ const list=j.list.filter(k=>!k.used||k.by===ME.user);
+ if(!list.length)return '<div class="empty">还没有秘钥，点上面生成一个</div>';
+ return list.map(k=>`<div class="kr"><div style="flex:1;min-width:0">
+  <div class="id">${esc(k.code)}</div>
+  <div class="who">${k.used?`已被 ${esc(k.usedBy||'?')} 使用`:'未启用 · '+fmt(k.at)}</div></div>
+  <span class="st ${k.used?'s-used':'s-free'}">${k.used?'已启用':'未启用'}</span>
+  ${k.canDel?`<button class="mini d" data-delkey="${k.id}">删除</button>`:''}</div>`).join('');
+}
+async function adminHTML(){
+ const [us,ks]=await Promise.all([usersHTML(),keysHTML()]);
+ return `<div class="card"><h2>👥 账号管理 <span class="n">${ME.level>=3?'ROOT 可见全部':'仅显示比你等级低的人'}</span></h2>
+  <div class="msg s" style="font-size:12.5px">${ME.level>=3?'你是 ROOT：可查看所有账号、修改权限（普通用户 ⇄ 管理员），点击下方等级可修改。':'你只能查看普通用户和自己的账号。'}</div>
+  <div class="utb">${us}</div>
+  </div>
+ <div class="card"><h2>🔑 秘钥管理</h2>
+  <div class="muted" style="margin-bottom:10px">秘钥由系统自动生成，注册时一次性使用。</div>
+  <button class="btn ok" id="genKeyBtn">＋ 生成秘钥</button>
+  ${ME.level>=2?`<h2 style="margin-top:18px">秘钥队列</h2>${ks}`:''}</div>`;
+}
+function viewMe(){
+ const lv=ME.level;
+ return `<div class="card hi"><h2>👤 我的账号</h2>
+  <div class="uv" style="margin-top:0"><span style="width:64px;color:var(--sub)">用户名</span><code>${esc(ME.user)}</code></div>
+  <div class="uv"><span style="width:64px;color:var(--sub)">密码</span><code>${esc(ME.pass||'••••••')}</code>
+   ${ME.pass?`<button class="mini" data-copy="${esc(ME.pass)}">复制</button>`:''}</div>
+  <div class="uv"><span style="width:64px;color:var(--sub)">秘钥</span><code>${ME.key?esc(ME.key):(ME.keyUsed?'（已使用）':'（无）')}</code>
+   ${ME.key?`<button class="mini" data-copy="${esc(ME.key)}">复制</button>`:''}</div>
+  <div class="uv"><span style="width:64px;color:var(--sub)">权限</span><code>${lv} · ${LV[lv]}</code></div>
+  <button class="btn" id="chpassBtn">🔒 修改密码</button>
+  <button class="btn ghost" id="logoutBtn">退出登录</button></div>
+  ${lv>=2?`<div class="card"><h2>🛠 管理</h2><button class="btn g" id="newUserBtn">⚡ 新建账号（用户名 / 密码 / 权限等级）</button><button class="btn ok" id="genKeyBtn">＋ 生成秘钥</button></div>`:''}
+  <div id="adArea"><div class="empty">加载中…</div></div>`;
+}
+
+const FEATLIST=[
+ ['login',0,'🔑','登录账号'],['reg',0,'🎉','秘钥注册'],['queue',0,'📋','查看排队列表'],
+ ['take',1,'🎫','取号 / 放弃自己的号'],['chpass',1,'🔒','修改自己的密码'],
+ ['toggle',2,'🔔','开启 / 关闭取号'],['call',2,'📣','叫下一个 / 消号 / 移出'],['clear',2,'🧹','清空队列'],
+ ['accounts',2,'👥','查看普通用户和自己','查看比自己等级低的账号'],
+ ['genkey',2,'➕','生成秘钥'],['delkey',2,'🗑','删除未启用的秘钥'],
+ ['reset',2,'🔄','给用户补发秘钥 / 重置密码'],
+ ['role',3,'👑','提权 / 降权（普通 ⇄ 管理员）'],['all',3,'🌐','查看所有账号（含管理员）'],
+ ['create',3,'⚡','新建账号（用户名 / 密码 / 等级）'],['deluser',3,'💥','删除任意账号']
 ];
-const LVNAME = { 0: '访客', 1: '用户', 2: '管理员', 3: 'ROOT' };
-/* 核心：没登录 / 等级缺失 / 异常值 → 一律 0 访客，避免 null 导致登录注册没解锁 */
-const myLevel = () => (ME && Number.isInteger(ME.level) && ME.level >= 0 ? ME.level : 0);
-const can = id => { const f = FEATLIST.find(x => x[0] === id); return f ? myLevel() >= f[1] : false; };
-const need = id => { const f = FEATLIST.find(x => x[0] === id); if (f && !can(id)) { toast(`「${f[3]}」需要${LVNAME[f[1]]}权限`, 'e'); return true; } return false; };
-function featuresHTML() {
-  const lv = myLevel();
-  return `<div class="card"><h2>🧩 功能清单 <span class="n">${lv} · ${LVNAME[lv]}</span></h2>
-    <div class="msg w">任何人第一次进来都是 <b>0 访客</b>，只解锁登录 / 注册 / 看状态；登录拿到 1 级，主播提权后自动多出管理功能。等级由服务器说了算，改网页没用。</div>
-    <div class="lvladder">${[0, 1, 2, 3].map(l => `<div class="${lv === l ? 'cur' : ''}"><b>${l}</b>${LVNAME[l]}</div>`).join('')}</div>
-    ${FEATLIST.map(([id, min, icon, name]) => {
-      const on = lv >= min;
-      return `<div class="frow ${on ? 'on' : ''}"><span class="fi">${icon}</span><span class="fn">${name}</span>
-        <span class="tag ${LVC[min] || 't0'}">${min}</span><span class="fs">${on ? '已解锁' : '🔒 ' + LVNAME[min]}</span></div>`;
-    }).join('')}</div>`;
-}
-const $ = s => document.querySelector(s);
-const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const LVC = { 3: 't3', 2: 't2', 1: 't1' };
-
-async function call(path, body) {
-  const r = await fetch(API(path), {
-    method: body ? 'POST' : 'GET',
-    headers: { 'Content-Type': 'application/json', ...(TOKEN ? { Authorization: 'Bearer ' + TOKEN } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const j = await r.json().catch(() => ({ err: '网络异常' }));
-  if (!r.ok || j.err) throw new Error(j.err || '请求失败');
-  return j;
-}
-function toast(msg, type, ms) {
-  const d = document.createElement('div');
-  d.className = 'msg ' + (type || 's');
-  d.style.cssText = 'position:fixed;left:14px;right:14px;top:calc(env(safe-area-inset-top) + 12px);z-index:99;margin:0;box-shadow:0 8px 30px rgba(0,0,0,.5)';
-  d.textContent = msg;
-  document.body.appendChild(d);
-  setTimeout(() => d.remove(), ms || 2600);
-}
-const err = e => toast(e.message || '出错了', 'e');
-function fmt(ts) { if (!ts) return ''; const d = new Date(ts), p = n => String(n).padStart(2, '0'); return `${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; }
-function since(ts) { const m = Math.floor((Date.now() - ts) / 60000); return m < 1 ? '刚刚' : m < 60 ? m + '分钟前' : Math.floor(m / 60) + '小时前'; }
-function etaTxt(m) { if (!m) return '马上就到你'; return m <= 60 ? '约 ' + m + ' 分钟' : '约 ' + Math.floor(m / 60) + ' 小时'; }
-function setPill() {
-  const p = $('#pill');
-  p.className = 'pill ' + (ST.open ? 'on' : 'off');
-  p.querySelector('span').textContent = ST.open ? '正在取号' : '暂停取号';
+function viewFeats(){
+ const lv=ME.level;
+ const row=([id,min,icon,name,note])=>{const on=lv>=min;return `<div class="frow" style="opacity:${on?1:.45}">
+  <span style="font-size:18px">${icon}</span><span style="flex:1">${name}${note&&on?`<div class="u2">${note}</div>`:''}</span>
+  <span class="tag t${min||1}">${min}</span><span class="u2">${on?'✅ 已解锁':'🔒 '+LV[min]}</span></div>`;};
+ return `<div class="card"><h2>🧩 功能清单 <span class="n">${lv} · ${LV[lv]}</span></h2>
+  <div class="msg w" style="font-size:12.5px">等级由服务器说了算，改网页没用。${lv>=3?'你是 ROOT，拥有全部权限。':lv>=2?'你是管理员：能管普通用户，看不到 ROOT 和其他管理员。':lv>=1?'你是普通用户：只能取号和管自己的号。':'还没登录。'}</div>
+  <div class="lvbar">${[0,1,2,3].map(l=>`<div class="${lv===l?'cur':''}" style="flex:1;text-align:center;font-size:11px;padding:6px 2px;border-radius:8px;background:var(--card);border:1px solid var(--line);${lv===l?'background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff;border-color:transparent':'color:var(--sub)'}"><b style="display:block;font-size:14px">${l}</b>${LV[l]}</div>`).join('')}</div>
+  ${FEATLIST.map(row).join('')}</div>`;
 }
 
-/* ================= 视图：登录 / 注册 ================= */
-function viewAuth(mode) {
-  return `
-  <div class="card">
-    <h2>${mode === 'login' ? '🔑 登录账号' : '🎉 用秘钥注册'}</h2>
-    <div class="msg w" style="margin-bottom:4px">
-      ${mode === 'login'
-      ? '已有账号直接登录；还没有账号？点下方切到注册，秘钥在粉丝群找管理员领。'
-      : '秘钥是<b>一次性</b>的：一个秘钥只能注册一个账号，用掉立刻永久封存，不能重复使用。'}
-    </div>
-    ${mode === 'register' ? `
-      <label>注册秘钥（群管理员发放）</label>
-      <input id="key" class="mono" placeholder="PP-XXXX-XXXX" autocomplete="off" autocapitalize="characters">
-      <div class="muted" style="margin-top:6px">不区分大小写，横线可以不打</div>` : ''}
-    <label>账号</label>
-    <input id="user" placeholder="3-20位字母/数字/下划线" autocomplete="username" ${mode === 'register' ? '' : ''}>
-    <label>密码</label>
-    <input id="pass" type="password" placeholder="至少 6 位" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}">
-    <button class="btn g" id="goBtn">${mode === 'login' ? '登录' : '注册并进入'}</button>
-    <div class="row" style="margin-top:10px">
-      <button class="btn ghost sm" style="flex:1" id="switchBtn">${mode === 'login' ? '没有账号？去注册' : '已有账号？去登录'}</button>
-    </div>
-  </div>
-  <div class="card">
-    <h2>📖 怎么用</h2>
-    <div class="muted" style="line-height:2">
-      ① 进粉丝群找管理员领一枚秘钥<br>
-      ② 用秘钥注册自己的账号密码<br>
-      ③ 主播开播后页面显示「正在取号」<br>
-      ④ 点立即取号，盯着自己的号往前走<br>
-      ⑤ 到号了进直播间，打完主播消号
-    </div>
-  </div>`;
+/* ===== 弹窗 ===== */
+function chpassDlg(){
+ modal(`<h3>🔒 修改密码</h3>
+  <label>旧密码</label><input id="o1" type="password">
+  <label>重复旧密码</label><input id="o2" type="password">
+  <label>新密码（至少 6 位，不能与旧密码相同）</label><input id="n1" type="password">
+  <div class="row"><button class="btn ghost" id="cNo">取消</button><button class="btn ok" id="cYes">确认修改</button></div>`);
+ $('#cNo').onclick=closeModal;
+ $('#cYes').onclick=async b=>{const o1=$('#o1').value,o2=$('#o2').value,n1=$('#n1').value;
+  if(!o1||o1!==o2)return toast('两次旧密码不一致','e');
+  if(n1.length<6)return toast('新密码至少 6 位','e');
+  if(n1===o1)return toast('新密码不能与旧密码相同','e');
+  b.disabled=true;try{const j=await call('/api/chpass',{old:o1,re:o2,pass:n1});closeModal();toast(j.msg||'密码已修改');if(ME.user!=='root')ME.pass=n1;}catch(e){toast(e.message,'e');b.disabled=false;b.textContent='确认修改';}};
+}
+function newUserDlg(){
+ modal(`<h3>➕ 新建账号</h3><div class="muted">创建后系统自动生成一枚秘钥，显示在新建结果里。</div>
+  <label>用户名（3-20 位字母 / 数字 / 下划线）</label><input id="nu" value="">
+  <label>密码（至少 6 位）</label><input id="np" value="">
+  <label>权限等级</label><select id="nl"><option value="1">1 · 普通用户</option><option value="2">2 · 管理员</option></select>
+  <div class="row"><button class="btn ghost" id="cNo">取消</button><button class="btn ok" id="cYes">确认创建</button></div>`);
+ $('#cNo').onclick=closeModal;
+ $('#cYes').onclick=async b=>{const user=$('#nu').value.trim(),pass=$('#np').value,level=Number($('#nl').value);
+  if(!/^[A-Za-z0-9_]{3,20}$/.test(user))return toast('用户名格式不对','e');
+  if(pass.length<6)return toast('密码至少 6 位','e');
+  b.disabled=true;try{const j=await call('/api/admin/create',{user,pass,level});
+   modal(`<h3>✅ 账号已创建</h3>
+    <div class="uv"><span style="width:56px;color:var(--sub)">用户名</span><code>${esc(j.account.user)}</code></div>
+    <div class="uv"><span style="width:56px;color:var(--sub)">密码</span><code>${esc(j.account.pass)}</code></div>
+    <div class="uv"><span style="width:56px;color:var(--sub)">秘钥</span><code>${esc(j.account.key)}</code></div>
+    <div class="uv"><span style="width:56px;color:var(--sub)">权限</span><code>${j.account.level} · ${LV[j.account.level]}</code></div>
+    <div class="msg w" style="margin-top:12px">秘钥还没使用，用户用秘钥注册后才会生效。请现在截图保存。</div>
+    <button class="btn" id="cpAll">📋 复制账号信息</button><button class="btn ghost" id="cNo2">关闭</button>`);
+   $('#cpAll').onclick=()=>copy(`用户名：${j.account.user}\n密码：${j.account.pass}\n秘钥：${j.account.key}\n权限：${j.account.level} ${LV[j.account.level]}`);
+   $('#cNo2').onclick=closeModal;
+   loadAdmin();}catch(e){toast(e.message,'e');b.disabled=false;b.textContent='确认创建';}};
+}
+function roleDlg(u,cur){
+ const to=cur===1?2:1;
+ modal(`<h3>🔁 修改权限</h3><div class="muted">将 <b>${esc(u)}</b> 从「${LV[cur]}」改为：</div>
+  <button class="btn g" id="cYes">${to} · ${LV[to]}</button><button class="btn ghost" id="cNo" style="margin-top:10px">取消</button>`);
+ $('#cNo').onclick=closeModal;
+ $('#cYes').onclick=async b=>{b.disabled=true;try{await call('/api/admin/setrole',{user:u,level:to});closeModal();toast(`${u} 已变为${LV[to]}，需重新登录生效`);loadAdmin();}catch(e){toast(e.message,'e');b.disabled=false;}};
+}
+function resetDlg(u){
+ modal(`<h3>🔄 重置密码</h3><div class="muted">给 <b>${esc(u)}</b> 设置新密码</div>
+  <label>新密码（至少 6 位）</label><input id="np" type="password">
+  <div class="row"><button class="btn ghost" id="cNo">取消</button><button class="btn ok" id="cYes">确认重置</button></div>`);
+ $('#cNo').onclick=closeModal;
+ $('#cYes').onclick=async b=>{const p=$('#np').value;if(p.length<6)return toast('密码至少 6 位','e');
+  b.disabled=true;try{await call('/api/admin/resetpass',{user:u,pass:p});closeModal();modal(`<h3>✅ 已重置</h3><div class="muted">${esc(u)} 的新密码：</div><div class="uv"><code>${esc(p)}</code><button class="mini" data-copy="${esc(p)}">复制</button></div><button class="btn ghost" id="cNo2" style="margin-top:14px">关闭</button>`);$('#cNo2').onclick=closeModal;}catch(e){toast(e.message,'e');b.disabled=false;}};
+}
+function delDlg(u){
+ modal(`<h3>🗑 删除账户</h3><div class="muted">删除 <b>${esc(u)}</b> 需要输入<b>该用户的密码</b>确认（下方为明文输入框）。</div>
+  <label>${esc(u)} 的密码</label><input id="dp" type="text" autocomplete="off">
+  <div class="row"><button class="btn ghost" id="cNo">取消</button><button class="btn bad" id="cYes">确认删除</button></div>`);
+ $('#cNo').onclick=closeModal;
+ $('#cYes').onclick=async b=>{const p=$('#dp').value;if(!p)return toast('请输入对方密码','e');
+  b.disabled=true;try{await call('/api/admin/deluser',{user:u,pass:p});closeModal();toast('账户已删除');loadAdmin();}catch(e){toast(e.message,'e');b.disabled=false;b.textContent='确认删除';}};
 }
 
-function doLogin() { if (need('login')) return; _doLogin(); }
-async function _doLogin() {
-  const username = $('#user').value.trim(), password = $('#pass').value;
-  if (!username || !password) return err(new Error('账号和密码都要填'));
-  const btn = $('#goBtn'); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 提交中';
-  try {
-    const j = await call('/api/login', { username, password });
-    TOKEN = j.token; localStorage.setItem('pp_token', TOKEN);
-    await boot(true); toast('欢迎回来，' + j.user.username);
-  } catch (e) { err(e); btn.disabled = false; btn.textContent = '登录'; }
+/* ===== 事件 ===== */
+function on(sel,fn){document.querySelectorAll(sel).forEach(el=>el.onclick=ev=>fn(ev.target.closest(sel),ev));}
+function bind(){
+ on('[data-copy]',b=>copy(b.dataset.copy));
+ on('#takeBtn',async b=>{b.disabled=true;try{const j=await call('/api/take',{});toast('取号成功！你是 '+j.no+' 号');await refresh();render();}catch(e){toast(e.message,'e');b.disabled=false;}});
+ on('#toggleBtn',()=>confirmBox(ST.open?'关闭取号？':'开启取号？',ST.open?'关闭后用户暂时不能取号。':'开启后用户可以取号。',async()=>{const j=await call('/api/admin/toggle',{});ST.open=j.open;render();}));
+ on('#nextBtn',()=>{const q=ST.queue;if(!q.length)return toast('队列空了','w');
+  confirmBox('叫下一个？',`将叫到 第 ${q[0].pos} 位 · ${esc(q[0].user)}`,async()=>{const j=await call('/api/admin/next',{});modal(`<h3>📣 请 ${esc(j.ticket.user)}</h3><div class="muted">号：${esc(j.ticket.no)}</div><button class="btn ok" id="cNo">知道了</button>`);$('#cNo').onclick=closeModal;})});
+ on('#resetBtn',()=>confirmBox('清空队列？','所有正在排队的号会被取消，编号从 001 重新开始。',async()=>{await call('/api/admin/reset',{});toast('队列已清空');await refresh();render();},true));
+ on('[data-done]',b=>confirmBox('消号？',`${esc(b.dataset.done)} 号完成服务，移出队列。`,async()=>{await call('/api/admin/done',{no:b.dataset.done});toast('已消号');await refresh();render();}));
+ on('[data-cancel]',b=>confirmBox('移出队列？','该号将被取消。',async()=>{await call('/api/cancel',{no:b.dataset.cancel});toast('已移出');await refresh();render();},true));
+ on('#chpassBtn',chpassDlg);
+ on('#logoutBtn',()=>confirmBox('退出登录？','',async()=>{await call('/api/logout',{});ME=null;auth='login';tab='take';render();}));
+ on('#newUserBtn',newUserDlg);
+ on('#genKeyBtn',()=>confirmBox('生成秘钥？','生成一枚未启用的秘钥。',async()=>{const j=await call('/api/admin/genkey',{});
+  modal(`<h3>✅ 秘钥已生成</h3><div class="uv"><code style="font-size:16px">${esc(j.key.code)}</code><button class="mini" data-copy="${esc(j.key.code)}">复制</button></div>
+   <div class="msg w" style="margin-top:12px">${esc(j.key.code?j.key.code:j.key)} 已绑定到该账号，只显示这一次，请截图保存。</div><button class="btn ghost" id="cNo" style="margin-top:0">关闭</button>`);
+  $('#cNo').onclick=closeModal;on('[data-copy]',b=>copy(b.dataset.copy));loadAdmin();}));
+ on('[data-role]',b=>roleDlg(b.dataset.role,Number(b.dataset.lv)));
+ on('[data-reset]',b=>ME.level>=2?resetDlg(b.dataset.reset):confirmBox('重置密码？','给 '+b.dataset.reset+' 设置新密码（至少 6 位）。',async()=>{const p=prompt('新密码：');if(p===null)return;if(p.length<6)return toast('密码至少 6 位','e');await call('/api/admin/resetpass',{user:b.dataset.reset,pass:p});toast('已重置，新密码：'+p,'s',8000);loadAdmin();},true));
+ on('[data-del]',b=>ME.level>=2?delDlg(b.dataset.del):confirmBox('删除账户？','输入 '+b.dataset.del+' 的密码才能删除。',async()=>{const p=prompt(b.dataset.del+' 的密码：');if(p===null)return;await call('/api/admin/deluser',{user:b.dataset.del,pass:p});toast('账户已删除');loadAdmin();},true));
+ on('[data-reissue]',b=>confirmBox('补发秘钥？',`给 ${esc(b.dataset.reissue)} 生成一枚新秘钥，旧秘钥作废。`,async()=>{const j=await call('/api/admin/rekey',{user:b.dataset.reissue});
+  modal(`<h3>✅ 新秘钥</h3><div class="uv"><code style="font-size:16px">${esc(j.key.code)}</code><button class="mini" data-copy="${esc(j.key.code)}">复制</button></div><button class="btn ghost" id="cNo" style="margin-top:14px">关闭</button>`);$('#cNo').onclick=closeModal;on('[data-copy]',b=>copy(b.dataset.copy));loadAdmin();}));
+ on('[data-delkey]',b=>confirmBox('删除秘钥？','未启用的秘钥删除后无法恢复。',async()=>{await call('/api/admin/delkey',{id:b.dataset.delkey});toast('已删除');loadAdmin();},true));
 }
-function doRegister() { if (need('register')) return; _doReg(); }
-async function _doReg() {
-  const username = $('#user').value.trim(), password = $('#pass').value, key = $('#key').value.trim();
-  if (!key || !username || !password) return err(new Error('秘钥、账号、密码都要填'));
-  const btn = $('#goBtn'); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 注册中';
-  try {
-    const j = await call('/api/register', { username, password, key });
-    TOKEN = j.token; localStorage.setItem('pp_token', TOKEN);
-    await boot(true); toast('注册成功！这枚秘钥已封存，别人用不了了');
-  } catch (e) { err(e); btn.disabled = false; btn.textContent = '注册并进入'; }
+async function loadAdmin(){const el=$('#adArea');if(!el)return;try{el.innerHTML=await adminHTML();bind();}catch(e){el.innerHTML=`<div class="msg e">${esc(e.message)}</div>`;}}
+
+/* ===== 启动 ===== */
+async function refresh(){try{ST=await call('/api/status');}catch(e){ST={open:false,notice:'',queue:[],my:null};}}
+async function bootSilent(){try{const j=await call('/api/status');ME=j.me;ST=j;}catch(e){ME=null;}}
+async function render(){
+ setPill();const app=$('#app');
+ if(!ME||ME.disabled){app.innerHTML=ME&&ME.disabled?`<div class="card"><div class="msg e">账号已被禁用，请联系管理员</div><button class="btn ghost" id="logoutBtn">退出登录</button></div>
+  ${lv>=2?`<div class="card"><h2>🛠 管理</h2><button class="btn g" id="newUserBtn">⚡ 新建账号（用户名 / 密码 / 权限等级）</button><button class="btn ok" id="genKeyBtn">＋ 生成秘钥</button></div>`:''}`:viewAuth();
+  if(ME&&ME.disabled){on('#logoutBtn',()=>call('/api/logout').then(()=>{ME=null;render();}));return;}
+  bindAuth();renderBar();return;}
+ if(tab==='feats'){app.innerHTML=viewFeats();renderBar();return;}
+ if(tab==='take')app.innerHTML=viewTake();
+ else{app.innerHTML=viewMe();loadAdmin();}
+ bind();renderBar();
 }
-
-/* ================= 视图：用户首页 ================= */
-async function viewHome() {
-  let mine = null;
-  try { mine = (await call('/api/my')).ticket; } catch { }
-  const eta = mine ? etaTxt(mine.ahead * 3) : '';
-  return `
-  <div class="card hi">
-    <div style="text-align:center">
-      <div class="muted" style="letter-spacing:2px;font-weight:700">${esc(ME.username)} · ${esc(ME.roleCn)}</div>
-      ${mine ? `
-        <div class="mytk">
-          <div class="no">${mine.no}</div>
-          <div class="lb">我 的 号</div>
-        </div>
-        <div class="stat">
-          <div><b style="color:var(--warn)">${mine.ahead}</b><s>前面还有人</s></div>
-          <div><b style="color:var(--ok)">${eta}</b><s>预计等待</s></div>
-        </div>
-        <div class="muted" style="margin-top:12px">取号时间 ${fmt(mine.at)} · 到号了就进直播间</div>
-        <button class="btn bad" id="cancelBtn" style="margin-top:14px">放弃这个号</button>`
-      : ST.open ? `
-        <div class="mytk" style="padding:18px 0 6px">
-          <div style="font-size:44px">🙋</div>
-          <div class="muted" style="margin-top:8px">现在可以取号，点下面按钮拿一个号</div>
-        </div>
-        <button class="btn ok" id="takeBtn">立即取号</button>`
-      : `
-        <div class="mytk" style="padding:18px 0 6px">
-          <div style="font-size:44px">😴</div>
-          <div class="muted" style="margin-top:8px">主播还没开播，暂时不能取号<br>开着这个页面，开播时按钮会自己亮</div>
-        </div>
-        <button class="btn" disabled>等待开播…</button>`}
-    </div>
-    ${ST.notice ? `<div class="msg w" style="margin:14px 0 0">📢 ${esc(ST.notice)}</div>` : ''}
-  </div>
-  ${mine ? '' : `<div class="card"><h2>🎫 当前队列 <span class="n">${ST.total} 人在排</span></h2>${await queueHTML()}</div>`}
-  <button class="btn ghost" id="logoutBtn">退出登录</button>`;
+function renderBar(){
+ let o=$('#fbar');if(o)o.remove();
+ if(!ME||ME.disabled)return;
+ const b=document.createElement('div');b.className='fbar';b.id='fbar';
+ b.innerHTML=[['take','🎫','取号'],['me','👤','我的'],['feats','🧩','功能']].map(([k,i,n])=>`<button class="fb ${tab===k?'a':''}" data-t="${k}"><i>${i}</i>${n}</button>`).join('');
+ b.onclick=e=>{const x=e.target.closest('[data-t]');if(!x)return;tab=x.dataset.t;render();};
+ document.body.appendChild(b);
 }
-
-async function queueHTML() {
-  let list = [];
-  try { list = (await call('/api/queue')).list; } catch { }
-  if (!list.length) return '<div class="empty">还没人取号，你是第一个 🎉</div>';
-  return `<div class="qlist">${list.map(t => `
-    <div class="qi">
-      <div class="n">${t.no}</div>
-      <div style="flex:1;min-width:0">
-        <div class="nm">${esc(t.name)}</div>
-        <div class="sub2">${since(t.at)}取号 · ${etaTxt(t.eta || 0)}</div>
-      </div>
-    </div>`).join('')}</div>`;
-}
-
-/* ================= 视图：管理台 ================= */
-let AD = null;
-async function loadAd() { AD = await call('/api/admin/overview'); return AD; }
-
-function viewAdmin() {
-  const me = AD.me, isRoot = me.level >= 3;
-  const TABS = [['queue', '🎫 队列'], ['users', '👥 账号'], ['keys', '🔑 秘钥'], ['log', '📋 记录']];
-  return `
-  <div class="card" style="padding:14px 16px">
-    <div style="display:flex;align-items:center;gap:10px">
-      <div style="flex:1">
-        <div style="font-weight:800;font-size:16px">${esc(me.username)}
-          <span class="tag ${LVC[me.level]}">${esc(me.roleCn)}</span></div>
-        <div class="muted" style="font-size:11.5px;margin-top:3px">管理台 · 只能管比你等级低的账号</div>
-      </div>
-      <button class="mini" id="adLogout">退出</button>
-    </div>
-    <div class="lvbar" style="margin:12px 0 0">
-      ${[3, 2, 1].map(l => `<div class="${me.level === l ? 'cur' : ''}"><b>${l}</b>${l === 3 ? 'ROOT' : l === 2 ? '管理员' : '用户'}</div>`).join('')}
-    </div>
-  </div>
-
-  <div class="row" style="margin-bottom:12px">
-    <button class="btn ${ST.open ? 'warn' : 'ok'}" id="toggleBtn" style="flex:2">
-      ${ST.open ? '🔔 点击暂停取号' : '🔔 点击开放取号'}
-    </button>
-    <button class="btn ghost" id="nextBtn" style="flex:1">⏭ 叫下一个</button>
-  </div>
-  <div class="row" style="margin-bottom:14px">
-    <button class="btn ghost sm" id="resetBtn" style="flex:1">🧹 下播清空队列</button>
-    <button class="btn ghost sm" id="noticeBtn" style="flex:1">📢 设置公告</button>
-  </div>
-
-  <div class="tabs">${TABS.map(([k, n]) => `<button class="tab ${admTab === k ? 'a' : ''}" data-ad="${k}">${n}</button>`).join('')}</div>
-  <div id="adBody">${{ queue: adQueue, users: adUsers, keys: adKeys, log: adLog }[admTab]()}</div>`;
-}
-
-/* --- 管理台：队列 --- */
-function adQueue() {
-  const q = AD.queue, d = AD.done;
-  return `
-  ${q.length ? `<div class="qlist">${q.map(t => `
-    <div class="qi">
-      <div class="n">${t.no}</div>
-      <div style="flex:1;min-width:0">
-        <div class="nm">${esc(t.name)}</div>
-        <div class="sub2">${fmt(t.at)} · ${esc(t.username)}</div>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:5px">
-        <button class="mini p" data-done="${t.no}">消号</button>
-        <button class="mini r" data-bump="${t.no}">提前</button>
-        <button class="mini d" data-rm="${t.no}">移除</button>
-      </div>
-    </div>`).join('')}</div>`
-      : '<div class="empty">队列空空的，等着粉丝来取号吧</div>'}
-  ${d.length ? `<h2 style="margin-top:20px">✅ 刚消掉的号</h2>
-    <div class="qlist">${d.map(t => `<div class="qi" style="opacity:.55">
-      <div class="n" style="color:var(--ok)">${t.no}</div>
-      <div style="flex:1"><div class="nm">${esc(t.name)}</div>
-      <div class="sub2">${fmt(t.doneAt)} · ${esc(t.by || '')}</div></div></div>`).join('')}</div>` : ''}`;
-}
-
-/* --- 管理台：账号（权限低于自己的，含密码） --- */
-function adUsers() {
-  const list = AD.users;
-  const self = AD.me;
-  return `
-  <div class="msg s" style="font-size:12.5px">
-    当前身份 <b>${esc(self.roleCn)}</b>：能看到并管理 <b>${self.level}</b> 级以下的账号（${esc(self.username)} 自己与同级/上级不可见）。
-    ${self.level >= 3 ? '' : '<br>⚠️ 提拔/降级管理员、删除账号只有 ROOT 能做。'}
-  </div>
-  <div class="utb">
-    <div class="ur" style="border-color:rgba(255,209,102,.35)">
-      <div class="u1"><span class="un">${esc(self.username)}</span><span class="tag ${LVC[self.level]}">${esc(self.roleCn)}</span><span class="tag t-dis">我自己</span></div>
-      <div class="u2">同层与上级账号对你不可见，密码也查不到</div>
-    </div>
-    ${list.length ? list.map(u => `
-    <div class="ur ${u.disabled ? 'off' : ''}" data-u="${esc(u.username)}">
-      <div class="u1">
-        <span class="un">${esc(u.username)}</span>
-        <span class="tag ${LVC[u.level]}">${esc(u.roleCn)}</span>
-        ${u.disabled ? '<span class="tag t-dis">已禁用</span>' : ''}
-      </div>
-      <div class="u2">注册于 ${fmt(u.createdAt)} · ${since(u.createdAt)}${u.disabled ? ' · 无法登录' : ''}</div>
-      <div id="pw-${esc(u.username)}"></div>
-      <div class="acts">
-        <button class="mini" data-reveal="${esc(u.username)}">👁 查看密码</button>
-        <button class="mini" data-reset="${esc(u.username)}">🔄 重置密码</button>
-        <button class="mini" data-toggle="${esc(u.username)}">${u.disabled ? '✅ 解禁' : '🚫 禁用'}</button>
-        <button class="mini" data-setname="${esc(u.username)}">✏️ 改昵称</button>
-        ${u.level >= 3 ? '' : (AD.me.level >= 3
-        ? `<button class="mini r" data-role="${esc(u.username)}" data-to="${u.level === 2 ? 'user' : 'admin'}">${u.level === 2 ? '⬇ 撤销管理员' : '⬆ 设为管理员'}</button>`
-        : '')}
-        ${AD.me.level >= 3 ? `<button class="mini d" data-del="${esc(u.username)}">🗑 删除</button>` : ''}
-      </div>
-    </div>`).join('') : '<div class="empty">下面还没有账号</div>'}
-  </div>`;
-}
-
-/* --- 管理台：秘钥仓库 --- */
-function adKeys() {
-  const s = AD.keyStat;
-  return `
-  <div class="stat" style="margin-bottom:14px">
-    <div><b style="color:var(--ok)">${s.free}</b><s>可用</s></div>
-    <div><b style="color:var(--sub)">${s.sealed}</b><s>已封存</s></div>
-    <div><b style="color:var(--bad)">${s.void}</b><s>已作废</s></div>
-    <div><b>${s.total}</b><s>累计</s></div>
-  </div>
-  <div class="card" style="margin-bottom:12px">
-    <h2>➕ 生成秘钥</h2>
-    <div class="muted" style="margin-bottom:10px">生成的明文<b style="color:var(--gold)">只显示这一次</b>，库里只存指纹。用过一次的秘钥永久封存，绝不重复发放。</div>
-    <div class="row">
-      <input id="kc" type="number" value="20" min="1" max="200" style="flex:1">
-      <button class="btn g sm" id="genBtn" style="flex:1">生成一批</button>
-    </div>
-    <div id="keyOut"></div>
-  </div>
-  <div class="tabs" style="margin-bottom:10px">
-    ${[['all', '全部'], ['free', '可用'], ['sealed', '已封存'], ['void', '已作废']].map(([k, n]) =>
-      `<button class="tab ${keyFilter === k ? 'a' : ''}" data-kf="${k}">${n}</button>`).join('')}
-  </div>
-  <div id="keyList">${keyListHTML()}</div>`;
-}
-
-let KL = null;
-async function keyListHTML() {
-  KL = await call('/api/admin/keys?filter=' + keyFilter);
-  if (!KL.list.length) return '<div class="empty">这一类秘钥还空的</div>';
-  const SC = { free: 's-free', sealed: 's-sealed', void: 's-void' };
-  const SN = { free: '可用', sealed: '已封存', void: '已作废' };
-  return `<div class="kg">${KL.list.map(k => `
-    <div class="kr">
-      <div style="flex:1;min-width:0">
-        <div class="id">${esc(k.mask)}</div>
-        <div class="who">${k.state === 'sealed'
-      ? `被 ${esc(k.usedBy || '?')} 用掉 · ${since(k.usedAt || k.at)}`
-      : k.state === 'void' ? `已作废 · ${fmt(k.voidAt || k.at)}`
-        : `由 ${esc(k.by || '?')} 生成 · ${since(k.at)}`}</div>
-      </div>
-      <span class="st ${SC[k.state]}">${SN[k.state]}</span>
-      ${k.state === 'sealed' && k.revealable ? `<button class="mini r" data-rk="${esc(k.id)}">查明文</button>` : ''}
-      ${k.state === 'free' ? `<button class="mini d" data-vk="${esc(k.id)}">作废</button>` : ''}
-    </div>`).join('')}</div>`;
-}
-
-/* --- 管理台：审计 --- */
-async function adLog() {
-  let list = [];
-  try { list = (await call('/api/admin/audit')).list; } catch (e) { return '<div class="msg e">' + esc(e.message) + '</div>'; }
-  if (!list.length) return '<div class="empty">还没有操作记录</div>';
-  return `<div class="card"><h2>📋 操作记录 <span class="n">${AD.me.level >= 3 ? 'ROOT 看全部' : '只看自己的'}</span></h2>
-    ${list.map(a => `<div class="dl"><b>${esc(a.act)}</b><s>${a.target ? '→ ' + esc(a.target) : ''}</s><span>${a.ago}</span></div>`).join('')}</div>
-    <div class="muted">查看密码、查看已封存秘钥、改身份、删账号都会留痕。</div>`;
-}
-
-/* ================= 渲染 & 事件 ================= */
-async function render() {
-  const app = $('#app');
-  setPill();
-  if (!ME) {
-    if (curTab !== 'register') curTab = 'home';
-    const mode = curTab === 'register' ? 'register' : 'login';
-    app.innerHTML = viewAuth(mode);
-    $('#user')?.focus();
-    $('#goBtn').onclick = mode === 'login' ? doLogin : doRegister;
-    $('#switchBtn').onclick = () => { curTab = mode === 'login' ? 'register' : 'home'; render(); };
-    $('#pass').onkeydown = e => { if (e.key === 'Enter') (mode === 'login' ? doLogin : doRegister)(); };
-    return;
-  }
-  if (need(curTab === 'queue' ? 'queue' : curTab === 'admin' ? 'q-manage' : curTab)) { curTab = 'home'; } else if (curTab === 'feats') { app.innerHTML = featuresHTML(); bind(); renderBar(); return; }
-  if (curTab === 'home') app.innerHTML = await viewHome();
-  else if (curTab === 'queue') app.innerHTML = `<div class="card"><h2>🎫 排队列表 <span class="n">${ST.total} 人</span></h2>${await queueHTML()}</div>`;
-  else if (curTab === 'admin') {
-    if (!can('q-manage') && !can('keys-view') && !can('accounts')) { curTab = 'home'; return render(); }
-    try { await loadAd(); app.innerHTML = viewAdmin(); }
-    catch (e) { app.innerHTML = `<div class="msg e">${esc(e.message)}</div>`; }
-  }
-  bind();
-  renderBar();
-}
-
-function renderBar() {
-  let old = $('#fbar'); if (old) old.remove();
-  if (!ME) return;
-  const isAd = ME.level >= 2;
-  const items = [['home', '🏠', '我的号']];
-  if (can('queue')) items.push(['queue', '📋', '队列']);
-  items.push(['feats', '🧩', '功能']);
-  if (can('toggle') || can('q-manage') || can('accounts') || can('keys-view')) items.push(['admin', '🛠', '管理台']);
-  const bar = document.createElement('div');
-  bar.className = 'fbar'; bar.id = 'fbar';
-  bar.innerHTML = items.map(([k, i, n]) =>
-    `<button class="fb ${curTab === k || (curTab === 'register' && k === 'home') ? 'a' : ''}" data-t="${k}"><i>${i}</i>${n}</button>`).join('');
-  bar.onclick = e => {
-    const b = e.target.closest('[data-t]'); if (!b) return;
-    curTab = b.dataset.t; render();
-  };
-  document.body.appendChild(bar);
-}
-
-function bind() {
-  const on = (sel, fn, ev = 'click') => document.querySelectorAll(sel).forEach(el => el[ev === 'click' ? 'onclick' : 'oninput'] = fn);
-
-  on('#takeBtn', async b => {
-    if (need('take')) return;
-    b.disabled = true; b.innerHTML = '<span class="spin"></span>';
-    try { const j = await call('/api/take', {}); toast('取号成功！你是 ' + j.no + ' 号'); curTab = 'home'; render(); }
-    catch (e) { err(e); b.disabled = false; b.textContent = '立即取号'; }
-  });
-  on('#cancelBtn', async () => {
-    if (!confirm('确定放弃现在这个号？后面的粉丝会往前补。')) return;
-    try { await call('/api/cancel', {}); toast('已放弃，号作废了', 'w'); render(); } catch (e) { err(e); }
-  });
-  on('#logoutBtn', () => { TOKEN = ''; localStorage.removeItem('pp_token'); ME = null; curTab = 'home'; render(); });
-  on('#adLogout', () => { TOKEN = ''; localStorage.removeItem('pp_token'); ME = null; curTab = 'home'; render(); });
-
-  /* 管理台 tab */
-  on('[data-ad]', b => { admTab = b.dataset.ad; render(); });
-  on('[data-kf]', async b => {
-    keyFilter = b.dataset.kf;
-    $('#keyList').innerHTML = '<div class="empty">加载中…</div>';
-    $('#keyList').innerHTML = await keyListHTML();
-    document.querySelectorAll('[data-kf]').forEach(x => x.classList.toggle('a', x.dataset.kf === keyFilter));
-  });
-
-  /* 队列操作 */
-  const act = async (fn, ok1) => { try { const j = await fn(); toast(ok1(j)); render(); } catch (e) { err(e); } };
-  on('[data-done]', b => act(() => call('/api/admin/done', { no: b.dataset.done }), j => `${j.no} 号已消，可以进直播间了 ✅`));
-  on('[data-bump]', b => act(() => call('/api/admin/bump', { no: b.dataset.bump }), j => `已提前到 ${j.no} 号 ⬆`));
-  on('[data-rm]', b => act(() => call('/api/admin/remove', { no: b.dataset.rm }), () => '已从队列移除'));
-  on('#nextBtn', () => act(() => call('/api/admin/next', {}), j => j ? `叫号：${j.no} 号 ${j.name}` : '队列空了'));
-  on('#resetBtn', () => {
-    if (!confirm('清空整条队列？号数从 1 重新计，账号和秘钥都会保留。')) return;
-    act(() => call('/api/admin/reset', {}), () => '队列已清空，可以下播了 🧹');
-  });
-  on('#toggleBtn', () => act(() => call('/api/admin/toggle', {}), j => j.open ? '🔔 已开放取号，粉丝端按钮亮了' : '已暂停取号'));
-  on('#noticeBtn', () => {
-    const t = prompt('公告内容（最多 100 字，留空清除）：', AD.notice || '');
-    if (t === null) return;
-    act(() => call('/api/admin/notice', { notice: t }), () => '公告已更新');
-  });
-
-  /* 账号操作 */
-  on('[data-reveal]', async b => {
-    const u = b.dataset.reveal;
-    const box = $('#pw-' + u);
-    if (box.innerHTML) { box.innerHTML = ''; return; }
-    if (!confirm(`查看 ${u} 的密码？\n这次查看会被记录到操作日志里。`)) return;
-    try {
-      const j = await call('/api/admin/reveal', { username: u });
-      box.innerHTML = `<div class="pwbox"><code>${esc(j.pass)}</code><button class="mini" id="cp">复制</button></div>`;
-      $('#cp').onclick = () => {
-        navigator.clipboard?.writeText(j.pass).then(() => toast('密码已复制')).catch(() => toast('复制失败，手动长按选中吧', 'w'));
-      };
-    } catch (e) { err(e); }
-  });
-  on('[data-reset]', async b => {
-    const u = b.dataset.reset;
-    const p = prompt(`给 ${u} 设新密码（至少 6 位）：`);
-    if (p === null) return;
-    try { const j = await call('/api/admin/resetpass', { username: u, password: p }); toast(`${u} 的新密码：${j.pass}`, 's', 6000); render(); }
-    catch (e) { err(e); }
-  });
-  on('[data-toggle]', async b => {
-    const u = b.dataset.toggle;
-    if (!confirm(`确认${b.textContent.includes('禁用') ? '禁用' : '解禁'}账号 ${u}？`)) return;
-    try { await call('/api/admin/toggleuser', { username: u }); toast('已更新'); loadAd().then(() => render()); } catch (e) { err(e); }
-  });
-  on('[data-setname]', async b => {
-    const u = b.dataset.setname;
-    const n = prompt(`给 ${u} 设一个直播昵称（显示在队列里，留空恢复账号名）：`);
-    if (n === null) return;
-    try { await call('/api/admin/setname', { username: u, name: n }); toast('昵称已更新'); render(); } catch (e) { err(e); }
-  });
-  on('[data-role]', async b => {
-    const u = b.dataset.role, to = b.dataset.to;
-    if (!confirm(to === 'admin'
-      ? `把 ${u} 提拔为管理员？\n他以后能管所有普通用户、发秘钥、消号、看下属密码。`
-      : `撤销 ${u} 的管理员权限？他将变回普通用户。`)) return;
-    try { await call('/api/admin/setrole', { username: u, role: to }); toast('身份已更新'); loadAd().then(() => render()); } catch (e) { err(e); }
-  });
-  on('[data-del]', async b => {
-    const u = b.dataset.del;
-    if (!confirm(`⚠️ 永久删除账号 ${u}？\n他的排队记录会一起清掉，不可恢复。`)) return;
-    try { await call('/api/admin/deluser', { username: u }); toast('账号已删除', 'w'); loadAd().then(() => render()); } catch (e) { err(e); }
-  });
-
-  /* 秘钥 */
-  on('#genBtn', async b => {
-    const n = Math.min(Math.max(Number($('#kc').value) || 20, 1), 200);
-    b.disabled = true; b.innerHTML = '<span class="spin"></span>';
-    try {
-      const j = await call('/api/admin/genkeys', { count: n });
-      $('#keyOut').innerHTML = `<div class="msg w">${esc(j.warn)}</div>
-        <div class="keys-out">${j.keys.map(k => `<code>${k}</code>`).join('')}</div>
-        <button class="btn sm" id="cpAll" style="width:100%;margin-top:10px">📋 一键复制全部秘钥</button>`;
-      $('#cpAll').onclick = () => {
-        navigator.clipboard?.writeText(j.keys.join('\n')).then(() => toast('已复制，去群里发吧')).catch(() => toast('复制失败，长按手动选', 'w'));
-      };
-      AD = await loadAd();
-      document.querySelectorAll('.stat b')[0].textContent = AD.keyStat.free;
-      document.querySelectorAll('.stat b')[3].textContent = AD.keyStat.total;
-    } catch (e) { err(e); }
-    b.disabled = false; b.textContent = '生成一批';
-  });
-  on('[data-rk]', async b => {
-    const k = b.dataset.rk;
-    if (!confirm('查看这枚已封存秘钥的明文？会被记录到操作日志。')) return;
-    try {
-      const j = await call('/api/admin/revealkey', { key: k });
-      toast(`秘钥 ${j.key}（${j.usedBy || '?'} 使用）`, 's', 8000);
-      prompt('秘钥明文（长按可复制）：', j.key);
-    } catch (e) { err(e); }
-  });
-  on('[data-vk]', async b => {
-    const k = b.dataset.vk;
-    if (!confirm('作废这枚没被用过的秘钥？作废后谁都注册不了。')) return;
-    try { await call('/api/admin/voidkey', { key: k }); toast('已作废'); $('#keyList').innerHTML = await keyListHTML(); } catch (e) { err(e); }
-  });
-}
-
-/* ================= 启动 & 轮询 ================= */
-async function boot(silent) {
-  try { ST = await call('/api/status'); if (!Number.isInteger(ST.level)) ST.level = 0; } catch { ST.level = 0; }
-  if (TOKEN) {
-    try {
-      const j = await call('/api/me');
-      ME = j.user; if (!ME.roleCn) ME.roleCn = LEVELFALLBACK[ME.role] !== undefined ? ROLE_CN[LEVELFALLBACK[ME.role]] : ''; ST.open = j.open;
-      ME.level = Number.isInteger(j.level) ? j.level : (LEVELFALLBACK[j.user.role] ?? 0);   // 兜底：绝不留 null
-      ST.level = ME.level;
-    } catch (e) { TOKEN = ''; localStorage.removeItem('pp_token'); ME = null; if (!silent) toast(e.message && /禁用/.test(e.message) ? e.message : '登录状态已失效，请重新登录', 'w'); }
-  }
-  render();
-  clearInterval(timer);
-  timer = setInterval(async () => {
-    try {
-      ST = await call('/api/status');
-      if (!ME) { if (Number.isInteger(ST.level) && ST.level === 0) render(); return; }
-      if (curTab === 'home' || curTab === 'queue') render();
-      else if (curTab === 'admin' && AD) { loadAd().then(() => { if (curTab === 'admin') render(); }).catch(() => { }); }
-    } catch { }
-  }, 5000);
-}
-boot();
-document.addEventListener('visibilitychange', () => { if (!document.hidden) boot(true); });
-</script>
-</body>
-</html>
+(async()=>{await bootSilent();await refresh();render();
+ setInterval(async()=>{await bootSilent();await refresh();if(ME&&!ME.disabled&&!$('#mask')){if($('#mask'))return;
+    if(tab==='take')render();else if(tab==='me')loadAdmin();}},5000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){(async()=>{await bootSilent();await refresh();render();})();}});})();
+</script></body></html>
