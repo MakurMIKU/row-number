@@ -1,7 +1,0 @@
-{
-  "name": "paipai-queue",
-  "version": "1.0.0",
-  "private": true,
-  "scripts": { "start": "node api/index.js" },
-  "engines": { "node": ">=18" }
-}
