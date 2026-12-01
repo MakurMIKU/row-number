@@ -36,6 +36,7 @@ async function kvGet(key) {
   const r = await fetch(k.url + '/get/' + encodeURIComponent(key), {
     headers: { Authorization: 'Bearer ' + k.token }
   });
+  if (!r.ok) { let d=''; try { d = (await r.text()).slice(0,200); } catch(e){} throw new Error('KV读取失败 ' + r.status + ' ' + d); }
   const j = await r.json();
   return j.result == null ? null : j.result;
 }
@@ -47,7 +48,8 @@ async function kvSet(key, val) {
     headers: { Authorization: 'Bearer ' + k.token, 'Content-Type': 'application/json' },
     body: JSON.stringify({ value: val })
   });
-  return r.ok;
+  if (!r.ok) { let d=''; try { d = (await r.text()).slice(0,200); } catch(e){} throw new Error('KV写入失败 ' + r.status + ' ' + d); }
+  return true;
 }
 async function kvDel(key) {
   const k = getKv();
@@ -86,7 +88,7 @@ function saveLocal() {
 async function readDB() {
   if (getKv()) {
     const s = await kvGet('db');
-    if (s) { try { return JSON.parse(s); } catch (e) {} }
+    if (s) { try { const d = JSON.parse(s); if (d && d.accounts) { ACC_CACHE = d.accounts; accCacheAt = now(); } return d; } catch (e) {} }
     return JSON.parse(JSON.stringify(DEFAULT_DB));
   }
   return loadLocal();
@@ -168,16 +170,14 @@ async function delSessionByUser(user) {
   for (const [sid, d] of Array.from(sessions.entries())) if (d && d.user === user) await delSession(sid);
   const db = await readDB();
   for (const k of Object.keys(db)) if (k.startsWith('sess:')) delete db[k];
-  const c = K();
-  if (!c) { await writeDB(db); return; }
+  if (!getKv()) { await writeDB(db); return; }
   try {
-    const r = await fetch(c.u + '/keys/100', { headers: { Authorization: 'Bearer ' + c.t } });
+    const r = await fetch(getKv().url + '/keys/100', { headers: { Authorization: 'Bearer ' + getKv().token } });
     const j = await r.json();
     for (const k of (j.result || [])) {
       if (!String(k).startsWith('sess:')) continue;
-      const g = await fetch(c.u + '/get/' + k, { headers: { Authorization: 'Bearer ' + c.t } });
-      const gj = await g.json();
-      if (gj.result && gj.result.user === user) await fetch(c.u + '/del/' + k, { method: 'POST', headers: { Authorization: 'Bearer ' + c.t } });
+      const raw = await kvGet(k);
+      if (raw && raw.user === user) await kvDel(k);
     }
   } catch (e) {}
 }
@@ -192,7 +192,8 @@ const FEATURES=[{id:'login',min:0,icon:'🔑',name:'登录账号'},{id:'register
  {id:'keys-gen',min:2,icon:'➕',name:'生成秘钥'},{id:'keys-view',min:2,icon:'🗝',name:'秘钥仓库'},{id:'audit',min:2,icon:'📜',name:'操作记录'},
  {id:'set-role',min:3,icon:'👑',name:'提权 / 降级'},{id:'del-user',min:3,icon:'🗑',name:'删除账号'}];
 const ROLE_CN={0:'访客',1:'普通用户',2:'管理员',3:'ROOT'};
-function accLevel(u){if(u===ROOT_USER)return 3;if(u===ADMIN_USER)return 2;const a=loadLocal().accounts[u];const l=Number(a&&a.level);return l>=1&&l<=3?l:1;}
+let ACC_CACHE={},accCacheAt=0;
+function accLevel(u){if(u===ROOT_USER)return 3;if(u===ADMIN_USER)return 2;let a;try{a=(loadLocal().accounts||{})[u];}catch(e){}if(getKv()&&!(a&&a.user)){a=ACC_CACHE[u];}const l=Number(a&&a.level);return l>=1&&l<=3?l:1;}
 function accList(db,me){const ml=accLevel(me);return Object.values(db.accounts).filter(a=>accLevel(a.user)<ml).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)).map(a=>({username:a.user,level:accLevel(a.user),roleCn:ROLE_CN[accLevel(a.user)],pass:a.pass,disabled:!!a.disabled,createdAt:a.createdAt||0,lastLoginAt:a.lastLoginAt||0}));}
 function ago(t){if(!t)return'—';const d=Math.max(0,now()-t);if(d<60000)return'刚刚';if(d<3600000)return Math.floor(d/60000)+'分钟前';if(d<86400000)return Math.floor(d/3600000)+'小时前';return Math.floor(d/86400000)+'天前';}
 async function addAudit(s,act,target){try{const db=await readDB();if(!db.logs)db.logs=[];db.logs.unshift({at:now(),by:s.data.user,act,target:target||''});db.logs=db.logs.slice(0,300);await writeDB(db);}catch(e){}}
@@ -407,7 +408,7 @@ const routes = {
     if (np.length < 6) return send(res, 400, { err: '密码至少 6 位' });
     const db = await readDB(); const a = db.accounts[u];
     if (!a || accLevel(u) >= accLevel(s.data.user)) return send(res, 404, { err: '账号不存在或无权操作' });
-    a.pass = np; await writeDB(db); await addAudit(s, '重置密码', u);
+    a.pass = hash(np); await writeDB(db); await addAudit(s, '重置密码', u);
     send(res, 200, { ok: true, pass: np });
   },
   'POST /api/admin/toggleuser': async (req, res) => {
@@ -432,7 +433,7 @@ const routes = {
     const s = await getSession(req); if (!s || accLevel(s.data.user) < 3) return send(res, 403, { err: '只有 ROOT 能提权 / 降级' });
     const b = await readBody(req); const u = String(b.username || '').trim();
     if (u === ROOT_USER) return send(res, 400, { err: '不能改 ROOT 自己的等级' });
-    const to = Number(b.role); if (![1, 2].includes(to)) return send(res, 400, { err: '等级只能是 1（普通）或 2（管理员）' });
+    const to = Number(b.role != null ? b.role : b.level); if (![1, 2].includes(to)) return send(res, 400, { err: '等级只能是 1（普通）或 2（管理员）' });
     const db = await readDB(); const a = db.accounts[u];
     if (!a) return send(res, 404, { err: '账号不存在' });
     a.level = to; await writeDB(db); await addAudit(s, '改等级→' + to, u);
@@ -702,16 +703,20 @@ function matchRoute(method, url) {
   return null;
 }
 
+process.on('uncaughtException', e => console.error('FATAL', e && e.stack || e));
+process.on('unhandledRejection', e => console.error('FATAL_REJECT', e && e.stack || e));
 async function handle(req, res) {
   const r = matchRoute(req.method, req.url || '/');
   if (!r) return send(res, 404, { err: '接口不存在', path: req.url });
   try {
     await r.handler(req, res, { params: r.params, db: null });
   } catch (e) {
-    send(res, 500, { err: '服务器错误', msg: String(e && e.message || e) });
+    console.error('REQ_ERR', req.method, req.url, e && e.stack || e);
+    send(res, 500, { err: '服务器错误', msg: String(e && e.message || e), kv: getKv() ? getKv().url : null });
   }
 }
 
+if (require.main === module) { require('http').createServer((q, s) => handle(q, s)).listen(Number(ENV.PORT || 3000), '0.0.0.0'); }
 module.exports = (req, res) => handle(req, res);
 
 if (require.main === module) {
@@ -728,4 +733,13 @@ if (require.main === module) {
     }
   });
   srv.listen(process.env.PORT||3000, () => console.log('http://localhost:3000'));
+}
+// 本地自启（Vercel 下 require.main 不是本文件，不会执行）
+if (!process.env.VERCEL && require.main === module) {
+  require('http').createServer((q, s2) => handle(q, s2)).listen(Number(process.env.PORT || 3000), '127.0.0.1', () => console.log('listening'));
+}
+// 被 require 时也自启（仅本地：存在 KV 环境变量且非 Vercel）
+if (!process.env.VERCEL && process.env.KV_REST_API_URL && !global.__mkqStarted) {
+  global.__mkqStarted = true;
+  require('http').createServer((q, s2) => handle(q, s2)).listen(Number(process.env.PORT || 3000), '127.0.0.1');
 }
