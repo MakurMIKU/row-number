@@ -1,745 +1,205 @@
-/**
- * 取号排队系统 v2 —— 单一功能表 + 等级 0/1/2
- * Node 原生 http，零依赖，可直接跑在 Vercel
- * 存储：配了 Vercel KV 用 KV，否则本地 .data/db.json
- */
 'use strict';
-const http = require('http');
-const crypto = require('crypto');
-const path = require('path');
-const fs = require('fs');
+const http=require('http'),crypto=require('crypto'),path=require('path'),fs=require('fs');
+const ENV=process.env;
+const ROOT_USER=ENV.ROOT_USER||'root',ROOT_PASS=ENV.ROOT_PASS||'12345678';
+const MINUTES=30,TICKET_MIN=120,COOKIE='mkq_sess';
+const DB_FILE=ENV.DB_FILE||path.join(__dirname,'..','.data','db.json');
+let kv=null;
+function K(){if(kv)return kv;const u=ENV.KV_REST_API_URL||'',t=ENV.KV_REST_API_TOKEN||'';if(!u||!t)return null;return kv={u:u.replace(/\/$/,''),t};}
+async function kvGet(k){const c=K();if(!c)return null;const r=await fetch(c.u+'/get/'+encodeURIComponent(k),{headers:{Authorization:'Bearer '+c.t}});const j=await r.json();return j.result==null?null:j.result;}
+async function kvSet(k,v){const c=K();if(!c)return;await fetch(c.u+'/set/'+encodeURIComponent(k),{method:'POST',headers:{Authorization:'Bearer '+c.t,'Content-Type':'application/json'},body:JSON.stringify({value:v})});}
+const DEF={accounts:{},tickets:{},seq:0,keys:{},open:true,notice:''};
+let mem=null;
+function load(){if(mem)return mem;try{mem=Object.assign({},DEF,JSON.parse(fs.readFileSync(DB_FILE,'utf8')));}catch(e){mem=JSON.parse(JSON.stringify(DEF));}if(!mem.keys)mem.keys={};return mem;}
+function save(){try{fs.mkdirSync(path.dirname(DB_FILE),{recursive: true});fs.writeFileSync(DB_FILE,JSON.stringify(mem,null,2));}catch(e){}}
+async function read(){if(K()){const s=await kvGet('db');if(s){try{return Object.assign({},DEF,JSON.parse(s));}catch(e){}}return JSON.parse(JSON.stringify(DEF));}return load();}
+async function write(d){if(K()){await kvSet('db',JSON.stringify(d));return;}mem=d;save();}
+const now=()=>Date.now(),newId=()=>crypto.randomBytes(9).toString('hex');
+function cookie(r){const o={};String(r.headers.cookie||'').split(';').forEach(p=>{const i=p.indexOf('=');if(i>0)o[p.slice(0,i).trim()]=decodeURIComponent(p.slice(i+1).trim());});return o;}
+function send(res,c,d,h){const b=JSON.stringify(d);res.writeHead(c,Object.assign({'Content-Type':'application/json; charset=utf-8','Content-Length':Buffer.byteLength(b),'Cache-Control':'no-store'},h||{}));res.end(b);}
+function body(req){return new Promise(ok=>{let b='';req.on('data',c=>{b+=c;if(b.length>1e6)req.destroy();});req.on('end',()=>{try{ok(JSON.parse(b||'{}'))}catch(e){ok({})}});});}
+const esc=s=>String(s==null?'':s);
+function pub(a,self){const o={user:a.user,name:a.name||null,level:a.level,createdAt:a.createdAt,lastLoginAt:a.lastLoginAt||0,disabled:!!a.disabled};if(self)o.pass=a.pass;o.key=a.key?a.key.code:null;o.keyUsed=!!(a.key&&a.key.used);o.keyUsed=!!(a.key&&a.key.used);return o;}
+function valUser(u){return/^[A-Za-z0-9_]{3,20}$/.test(u);}
+function valPass(p){return typeof p==='string'&&p.length>=6&&p.length<=64;}
+const ROOT={user:ROOT_USER,pass:ROOT_PASS,level:3,createdAt:0,lastLoginAt:0,disabled:false,key:null};
+function find(db,name){if(name===ROOT_USER)return ROOT;return db.accounts[name]||null;}
+const sess=new Map();
+function getS(req){const s=sess.get(cookie(req)[COOKIE]);if(!s)return null;if(s.exp<now()){sess.delete(s.id);return null;}s.exp=now()+MINUTES*60000;return s;}
+function login(name){const id=newId();sess.set(id,{id,user:name,exp:now()+MINUTES*60000});return COOKIE+'='+id+'; HttpOnly; SameSite=Lax; Path=/; Max-Age='+(MINUTES*60);}
+function me(db,req){const s=getS(req);if(!s)return null;const a=s.user===ROOT_USER?ROOT:find(db,s.user);if(!a)return null;if(a.disabled)return{level:0,disabled:true,user:s.user};return a;}
+function sweep(db){let c=false;const t=now();Object.values(db.tickets).forEach(tk=>{if(tk.state==='waiting'&&tk.expiresAt<t){tk.state='expired';tk.doneAt=t;c=true;}});return c;}
+function qList(db){sweep(db);return Object.values(db.tickets).filter(t=>t.state==='waiting').sort((a,b)=>a.createdAt-b.createdAt).map((t,i)=>({no:t.no,pos:i+1,user:t.user,at:t.createdAt}));}
+function genKey(){return 'PP-'+crypto.randomBytes(4).toString('hex').toUpperCase()+'-'+crypto.randomBytes(4).toString('hex').toUpperCase();}
 
-/* ============ 配置（部署时在 Vercel 环境变量里改） ============ */
-const ENV = process.env;
-const ROOT_USER = ENV.ROOT_USER || 'root';
-const ROOT_PASS = ENV.ROOT_PASS || '12345678';
-const ADMIN_USER = ENV.ADMIN_USER || 'admin';
-const ADMIN_PASS = ENV.ADMIN_PASS || 'admin888';
-const SESSION_MINUTES = 30;
-const TICKET_VALID_MINUTES = 120;
-const COOKIE_NAME = 'mkq_sess';
-const DB_FILE = ENV.DB_FILE || path.join(__dirname, '..', 'public', '.data', 'db.json');
+const R={};
+R['GET /api/status']=async(req,res,ctx)=>{const db=await read();const a=me(db,req);const q=qList(db);
+ send(res,200,{ok:true,open:db.open,notice:db.notice,me:a?{user:a.user,level:a.level,disabled:!!a.disabled}:null,
+ queue:q.map(t=>Object.assign({},t,{mine:a&&!a.disabled&&a.level>=1&&t.user===a.user})),
+ my:a&&a.level>=1&&!a.disabled?q.find(t=>t.user===a.user)||null:null});};
 
-/* ============ 存储层：有 KV 用 KV，没有就用本地文件 ============ */
-let kvRest = null;
-function getKv() {
-  if (kvRest) return kvRest;
-  const url = ENV.KV_REST_API_URL || ENV.UPSTASH_REDIS_REST_URL || '';
-  const token = ENV.KV_REST_API_TOKEN || ENV.UPSTASH_REDIS_REST_TOKEN || '';
-  if (!url || !token) return null;
-  kvRest = { url: url.replace(/\/$/, ''), token };
-  return kvRest;
-}
-async function kvGet(key) {
-  const k = getKv();
-  if (!k) return null;
-  const r = await fetch(k.url + '/get/' + encodeURIComponent(key), {
-    headers: { Authorization: 'Bearer ' + k.token }
-  });
-  if (!r.ok) { let d=''; try { d = (await r.text()).slice(0,200); } catch(e){} throw new Error('KV读取失败 ' + r.status + ' ' + d); }
-  const j = await r.json();
-  return j.result == null ? null : j.result;
-}
-async function kvSet(key, val) {
-  const k = getKv();
-  if (!k) return false;
-  const r = await fetch(k.url + '/set/' + encodeURIComponent(key), {
-    method: 'POST',
-    headers: { Authorization: 'Bearer ' + k.token, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ value: val })
-  });
-  if (!r.ok) { let d=''; try { d = (await r.text()).slice(0,200); } catch(e){} throw new Error('KV写入失败 ' + r.status + ' ' + d); }
-  return true;
-}
-async function kvDel(key) {
-  const k = getKv();
-  if (!k) return false;
-  await fetch(k.url + '/del/' + encodeURIComponent(key), {
-    method: 'POST', headers: { Authorization: 'Bearer ' + k.token }
-  });
-  return true;
-}
+R['POST /api/login']=async(req,res)=>{const b=await body(req);const db=await read();
+ const a=find(db,String(b.user||'').trim());
+ if(!a||a.pass!==String(b.pass||''))return send(res,401,{err:'账号或密码错误'});
+ if(a.disabled)return send(res,403,{err:'账号已禁用'});
+ if(a.key&&a.user!==ROOT_USER){a.key.used=true;a.lastLoginAt=now();await write(db);}
+ send(res,200,{ok:true,level:a.level},{ 'Set-Cookie':login(a.user) });};
 
-const DEFAULT_DB = {
-  accounts: {},
-  tickets: {},
-  seq: 0,
-  settings: { host: '', secret: '', open: false, notice: '', keys: [], logs: [], levelNames: { 0: '普通', 1: '优先', 2: 'VIP' } }
-};
-let mem = null;
-function loadLocal() {
-  if (mem) return mem;
-  try {
-    mem = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
-  } catch (e) {
-    mem = JSON.parse(JSON.stringify(DEFAULT_DB));
-  }
-  if (!mem.accounts) mem.accounts = {};
-  if (!mem.tickets) mem.tickets = {};
-  if (!mem.settings) mem.settings = JSON.parse(JSON.stringify(DEFAULT_DB.settings));
-  return mem;
-}
-function saveLocal() {
-  try {
-    fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
-    fs.writeFileSync(DB_FILE, JSON.stringify(mem, null, 2));
-  } catch (e) {}
-}
-async function readDB() {
-  if (getKv()) {
-    const s = await kvGet('db');
-    if (s) { try { const d = JSON.parse(s); if (d && d.accounts) { ACC_CACHE = d.accounts; accCacheAt = now(); } return d; } catch (e) {} }
-    return JSON.parse(JSON.stringify(DEFAULT_DB));
-  }
-  return loadLocal();
-}
-async function writeDB(db) {
-  if (getKv()) { await kvSet('db', JSON.stringify(db)); return; }
-  mem = db; saveLocal();
-}
+R['POST /api/logout']=async(req,res)=>{const s=getS(req);if(s)sess.delete(s.id);
+ send(res,200,{ok:true},{'Set-Cookie':COOKIE+'=; HttpOnly; Path=/; Max-Age=0'});};
 
-/* ============ 工具 ============ */
-function now() { return Date.now(); }
-function newId() { return crypto.randomBytes(9).toString('hex'); }
-function hash(s) { return crypto.createHash('sha256').update(String(s)).digest('hex'); }
-function parseCookies(h) {
-  const out = {};
-  String(h || '').split(';').forEach(p => {
-    const i = p.indexOf('=');
-    if (i > 0) out[p.slice(0, i).trim()] = decodeURIComponent(p.slice(i + 1).trim());
-  });
-  return out;
-}
-function send(res, code, data, headers) {
-  const body = JSON.stringify(data);
-  res.writeHead(code, Object.assign({
-    'Content-Type': 'application/json; charset=utf-8',
-    'Content-Length': Buffer.byteLength(body),
-    'Cache-Control': 'no-store'
-  }, headers || {}));
-  res.end(body);
-}
-function readBody(req) {
-  return new Promise(resolve => {
-    let b = '';
-    req.on('data', c => { b += c; if (b.length > 1e6) req.destroy(); });
-    req.on('end', () => {
-      try { resolve(JSON.parse(b || '{}')); } catch (e) { resolve({}); }
-    });
-  });
-}
-function publicAccount(a) {
-  return { user: a.user, level: a.level || 0, createdAt: a.createdAt, lastLoginAt: a.lastLoginAt || 0 };
-}
-function publicTicket(t, settings) {
-  return {
-    id: t.id, no: t.no, display: String(t.no).padStart(3, '0'),
-    user: t.user, level: t.level || 0,
-    state: t.state, createdAt: t.createdAt, expiresAt: t.expiresAt,
-    calledAt: t.calledAt || 0, calledBy: t.calledBy || '', doneAt: t.doneAt || 0,
-    host: settings.host || '', secret: settings.secret || ''
-  };
-}
+R['POST /api/chpass']=async(req,res)=>{const db=await read();const a=me(db,req);
+ if(!a||a.disabled||a.level<1)return send(res,401,{err:'请先登录'});
+ const b=await body(req),old=String(b.old||''),re=String(b.re||''),np=String(b.pass||'');
+ if(a.pass!==old)return send(res,400,{err:'旧密码错误'});
+ if(old!==re)return send(res,400,{err:'重复旧密码不一致'});
+ if(!valPass(np))return send(res,400,{err:'新密码至少 6 位'});
+ if(np===old)return send(res,400,{err:'新密码不能与旧密码相同'});
+ if(a.user===ROOT_USER){res.setHeader&&0;return send(res,200,{ok:true,msg:'ROOT 密码请在服务器环境变量 ROOT_PASS 中修改并重新部署'});}
+ db.accounts[a.user].pass=np;await write(db);send(res,200,{ok:true});};
 
-/* ============ 会话 ============ */
-// 会话存进数据库：Vercel 每个请求都是新进程，只存内存的话一重启就掉登录（莫名跳回登录页）
-const sessions = new Map();
-function sidKey(sid) { return 'sess:' + sid; }
-function makeSession(user, role) {
-  const sid = newId();
-  const data = { user, role, exp: now() + SESSION_MINUTES * 60000 };
-  sessions.set(sid, data);
-  kvSet(sidKey(sid), data);
-  return sid;
-}
-async function getSession(req) {
-  const c = parseCookies(req.headers.cookie);
-  const sid = c[COOKIE_NAME];
-  if (!sid) return null;
-  let s = sessions.get(sid);
-  if (!s) { const raw = await kvGet(sidKey(sid)); if (typeof raw === 'string') { try { s = JSON.parse(raw); } catch (e) {} } else if (raw && typeof raw === 'object') s = raw;
-    if (s && typeof s === 'object') sessions.set(sid, s); }
-  if (!s || typeof s !== 'object') return null;
-  if (!s.exp || s.exp < now()) { sessions.delete(sid); kvDel(sidKey(sid)); return null; }
-  s.exp = now() + SESSION_MINUTES * 60000;
-  kvSet(sidKey(sid), s);
-  return { sid, data: s };
-}
-async function delSession(sid) { if (sid) { sessions.delete(sid); await kvDel(sidKey(sid)); } }
-async function delSessionByUser(user) {
-  for (const [sid, d] of Array.from(sessions.entries())) if (d && d.user === user) await delSession(sid);
-  const db = await readDB();
-  for (const k of Object.keys(db)) if (k.startsWith('sess:')) delete db[k];
-  if (!getKv()) { await writeDB(db); return; }
-  try {
-    const r = await fetch(getKv().url + '/keys/100', { headers: { Authorization: 'Bearer ' + getKv().token } });
-    const j = await r.json();
-    for (const k of (j.result || [])) {
-      if (!String(k).startsWith('sess:')) continue;
-      const raw = await kvGet(k);
-      if (raw && raw.user === user) await kvDel(k);
-    }
-  } catch (e) {}
-}
+/* 管理：列出比自己等级低的人；me 表示查看自己 */
+R['GET /api/admin/users']=async(req,res)=>{const db=await read();const a=me(db,req);
+ if(!a||a.disabled||a.level<1)return send(res,403,{err:'无权限'});
+ const list=Object.values(db.accounts).filter(u=>u.level<a.level||u.user===a.user).map(u=>pub(u,u.user===a.user));
+ 
+ send(res,200,{ok:true,list});};
 
-/* ============ 路由 ============ */
+R['GET /api/admin/account']=async(req,res)=>{const db=await read();const a=me(db,req);
+ if(!a||a.disabled||a.level<2)return send(res,403,{err:'无权限'});
+ const u=String((req.url.split('?')[1]||'').split('=')[1]||'');
+ if(u===a.user)return send(res,200,{ok:true,account:pub(a,true)});
+ const t=db.accounts[u];if(!t||t.level>=a.level)return send(res,404,{err:'账号不存在或无权查看'});
+ send(res,200,{ok:true,account:pub(t,true)});};
 
-/* ============ 兼容层辅助：等级统一 0访客/1用户/2管理员/3ROOT ============ */
-const FEATURES=[{id:'login',min:0,icon:'🔑',name:'登录账号'},{id:'register',min:0,icon:'🎉',name:'秘钥注册'},{id:'status',min:0,icon:'📡',name:'查看取号状态'},
- {id:'take',min:1,icon:'🎫',name:'取号 / 放弃号'},{id:'queue',min:1,icon:'📋',name:'排队列表'},{id:'me',min:1,icon:'👤',name:'我的账号'},
- {id:'q-manage',min:2,icon:'⏱',name:'队列管理'},{id:'toggle',min:2,icon:'🔔',name:'开关取号'},{id:'notice',min:2,icon:'📢',name:'公告'},
- {id:'accounts',min:2,icon:'👥',name:'账号管理'},{id:'see-pass',min:2,icon:'🕶',name:'查看下级密码'},{id:'pass-edit',min:2,icon:'🔧',name:'改密 / 禁用'},
- {id:'keys-gen',min:2,icon:'➕',name:'生成秘钥'},{id:'keys-view',min:2,icon:'🗝',name:'秘钥仓库'},{id:'audit',min:2,icon:'📜',name:'操作记录'},
- {id:'set-role',min:3,icon:'👑',name:'提权 / 降级'},{id:'del-user',min:3,icon:'🗑',name:'删除账号'}];
-const ROLE_CN={0:'访客',1:'普通用户',2:'管理员',3:'ROOT'};
-let ACC_CACHE={},accCacheAt=0;
-function accLevel(u){if(u===ROOT_USER)return 3;if(u===ADMIN_USER)return 2;let a;try{a=(loadLocal().accounts||{})[u];}catch(e){}if(getKv()&&!(a&&a.user)){a=ACC_CACHE[u];}const l=Number(a&&a.level);return l>=1&&l<=3?l:1;}
-function accList(db,me){const ml=accLevel(me);return Object.values(db.accounts).filter(a=>accLevel(a.user)<ml).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)).map(a=>({username:a.user,level:accLevel(a.user),roleCn:ROLE_CN[accLevel(a.user)],pass:a.pass,disabled:!!a.disabled,createdAt:a.createdAt||0,lastLoginAt:a.lastLoginAt||0}));}
-function ago(t){if(!t)return'—';const d=Math.max(0,now()-t);if(d<60000)return'刚刚';if(d<3600000)return Math.floor(d/60000)+'分钟前';if(d<86400000)return Math.floor(d/3600000)+'小时前';return Math.floor(d/86400000)+'天前';}
-async function addAudit(s,act,target){try{const db=await readDB();if(!db.logs)db.logs=[];db.logs.unshift({at:now(),by:s.data.user,act,target:target||''});db.logs=db.logs.slice(0,300);await writeDB(db);}catch(e){}}
-function nextNo(db, lv){ db.seq = (db.seq || 0) + 1; return db.seq; }
-function listTickets(db, me){
-  const out = Object.values(db.tickets || {}).filter(t => t.state === 'waiting' || t.state === 'called');
-  sweepDb(db);
-  return out.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))
-    .filter(t => !me || t.user === me)
-    .map(t => Object.assign({}, t, { display: String(t.no).padStart(3, '0') }));
-}
-function sweepDb(db){
-  const t0 = now(); let dirty = false;
-  for (const t of Object.values(db.tickets || {})) {
-    if (t.state === 'waiting' && t.expiresAt && t.expiresAt < t0) { t.state = 'expired'; t.doneAt = t0; dirty = true; }
-  }
-  return dirty;
-}
-function sweep(db){ if (sweepDb(db)) writeDB(db); }
-function ticketView(t,settings,all){const p=publicTicket(t,settings);const q=all||listTickets(loadLocal(),null);return{...p,no:p.display,name:p.user,ahead:Math.max(0,q.filter(x=>x.state==='waiting'&&x.createdAt<t.createdAt&&x.level>=(t.level||0)).length)};}
+R['POST /api/admin/create']=async(req,res)=>{const db=await read();const a=me(db,req);
+ if(!a||a.disabled||a.level<3)return send(res,403,{err:'仅 ROOT 可创建账号'});
+ const b=await body(req),u=String(b.user||'').trim(),p=String(b.pass||''),lv=Number(b.level);
+ if(!valUser(u))return send(res,400,{err:'用户名需 3-20 位字母/数字/下划线'});
+ if(!valPass(p))return send(res,400,{err:'密码至少 6 位'});
+ if(![1,2].includes(lv))return send(res,400,{err:'权限等级只能选 1 或 2'});
+ if(u===ROOT_USER||db.accounts[u])return send(res,409,{err:'账号已存在'});
+ db.accounts[u]={user:u,pass:p,level:lv,createdAt:now(),lastLoginAt:0,disabled:false,key:{code:genKey(),used:false}};
+ await write(db);send(res,200,{ok:true,account:pub(db.accounts[u],true)});};
 
-const routes = {
-  'GET /api/status': async (req, res, ctx) => {
-    const db = await readDB();
-    const s = await getSession(req);
-    send(res, 200, {
-      ok: true,
-      me: s ? { user: s.data.user, isRoot: s.data.user === ROOT_USER, isAdmin: s.data.user === ADMIN_USER } : null,
-      level: s ? accLevel(s.data.user) : 0,
-      count: Object.keys(db.accounts).length,
-      storage: getKv() ? 'kv' : 'file'
-    });
-  },
+R['POST /api/admin/setrole']=async(req,res)=>{const db=await read();const a=me(db,req);const b=await body(req);
+ if(!a||a.disabled||a.level<3)return send(res,403,{err:'仅 ROOT 可修改权限'});
+ const u=String(b.user||''),lv=Number(b.level);
+ if(a.user===u)return send(res,400,{err:'不能修改自己的权限'});
+ if(![1,2].includes(lv))return send(res,400,{err:'权限只能是普通用户或管理员'});
+ const t=db.accounts[u];if(!t)return send(res,404,{err:'账号不存在'});
+ t.level=lv;await write(db);send(res,200,{ok:true,level:lv});};
 
-  'POST /api/login': async (req, res, ctx) => {
-    const b = await readBody(req);
-    // 兼容：前端发 username/password，旧代码发 user/pass
-    const user = String(b.user || b.username || '').trim();
-    const pass = String(b.pass || b.password || '');
-    if (!user || !pass) return send(res, 400, { err: '请输入账号和密码' });
-    const db = await readDB();
-    let level = null;
-    if (user === ROOT_USER && pass === ROOT_PASS) level = 'root';
-    else if (user === ADMIN_USER && pass === ADMIN_PASS) level = 'admin';
-    else {
-      const a = db.accounts[user];
-      if (a && a.pass === hash(pass)) level = 'user';
-    }
-    if (!level) return send(res, 401, { err: '账号或密码错误' });
-    if (level === 'user') {
-      db.accounts[user].lastLoginAt = now();
-      await writeDB(db);
-    }
-    const sid = makeSession(user, level);
-    const acc = db.accounts[user];
-    send(res, 200, {
-      ok: true,
-      user,
-      role: level,
-      level: accLevel(user),
-      roleCn: ROLE_CN[accLevel(user)],
-      token: sid,
-      account: acc ? publicAccount(acc) : null
-    }, { 'Set-Cookie': COOKIE_NAME + '=' + encodeURIComponent(sid) + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800' });
-  },
+R['POST /api/admin/rekey']=async(req,res)=>{const db=await read();const a=me(db,req);const b=await body(req);
+ if(!a||a.disabled||a.level<2)return send(res,403,{err:'无权限'});
+ const u=String(b.user||'');const t=u===ROOT_USER?null:db.accounts[u];
+ if(!t||t.level>=a.level||t.user===a.user)return send(res,404,{err:'账号不存在或无权管理'});
+ const id=newId();db.keys[id]={id,code:genKey(),used:false,by:a.user,at:now()};
+ t.key={code:db.keys[id].code,used:false};await write(db);send(res,200,{ok:true,key:db.keys[id].code});};
 
-  'GET /api/me': async (req, res) => {
-    const s = await getSession(req);
-    if (!s) return send(res, 401, { err: '未登录' });
-    const db = await readDB();
-    const acc = db.accounts[s.data.user] || null;
-    send(res, 200, {
-      ok: true,
-      user: { username: s.data.user, nick: '', role: s.data.role, roleCn: ROLE_CN[accLevel(s.data.user)], level: accLevel(s.data.user), pass: acc ? acc.pass : null, disabled: acc ? !!acc.disabled : false },
-      open: !!(db.settings && db.settings.open),
-      level: accLevel(s.data.user)
-    });
-  },
+R['POST /api/admin/toggleuser']=async(req,res)=>{const db=await read();const a=me(db,req);const b=await body(req);
+ if(!a||a.disabled||a.level<2)return send(res,403,{err:'无权限'});
+ const u=String(b.user||'');const t=u===ROOT_USER?null:db.accounts[u];
+ if(!t||t.level>=a.level||t.user===a.user)return send(res,404,{err:'账号不存在或无权管理'});
+ t.disabled=!t.disabled;await write(db);send(res,200,{ok:true,disabled:t.disabled});};
 
-  /* ========== 兼容层：前端用的接口名，转接到上面的功能 ========== */
-  'GET /api/queue': async (req, res) => {
-    const db = await readDB(); const s = await getSession(req);
-    const me = s && s.data.role === 'user' ? s.data.user : null;
-    send(res, 200, { ok: true, list: listTickets(db, me).map(t => ticketView(t, db.settings, listTickets(db, null))) });
-  },
-  'GET /api/my': async (req, res) => {
-    const db = await readDB(); const s = await getSession(req);
-    if (!s) return send(res, 401, { err: '请先登录' });
-    const all = listTickets(db, null);
-    const t = all.filter(x => x.user === s.data.user && (x.state === 'waiting' || x.state === 'called')).sort((a, b) => b.createdAt - a.createdAt)[0] || null;
-    send(res, 200, { ok: true, ticket: t ? ticketView(t, db.settings, all) : null });
-  },
-  'POST /api/take': async (req, res) => {
-    const s = await getSession(req);
-    if (!s) return send(res, 401, { err: '请先登录' });
-    if (s.data.role !== 'user') return send(res, 403, { err: '只有普通账号能取号' });
-    const db = await readDB(); sweep(db);
-    if (db.accounts[s.data.user] && db.accounts[s.data.user].disabled) return send(res, 403, { err: '账号已被禁用' });
-    if (!db.settings.open) return send(res, 403, { err: '主播还没开放取号，稍后再来' });
-    const old = Object.values(db.tickets).filter(t => t.user === s.data.user && (t.state === 'waiting' || t.state === 'called'));
-    if (old.length) return send(res, 409, { err: '您已有正在排队的号，请先完成或取消' });
-    const id = newId(), t = now();
-    db.tickets[id] = { id, no: nextNo(db, 0), user: s.data.user, level: 0, state: 'waiting', createdAt: t, expiresAt: t + TICKET_VALID_MINUTES * 60000, calledAt: 0, calledBy: '', doneAt: 0 };
-    await writeDB(db);
-    const v = ticketView(db.tickets[id], db.settings, listTickets(db, null));
-    send(res, 200, { ok: true, no: v.no, ticket: v });
-  },
-  'POST /api/cancel': async (req, res) => {
-    const s = await getSession(req);
-    if (!s || s.data.role !== 'user') return send(res, 403, { err: '无权限' });
-    const db = await readDB();
-    const t = Object.values(db.tickets).filter(x => x.user === s.data.user && (x.state === 'waiting' || x.state === 'called')).sort((a, b) => b.createdAt - a.createdAt)[0];
-    if (!t) return send(res, 404, { err: '你没有正在排队的号' });
-    t.state = 'canceled'; t.doneAt = now();
-    await writeDB(db);
-    send(res, 200, { ok: true });
-  },
-  'GET /api/admin/overview': async (req, res) => {
-    const s = await getSession(req);
-    if (!s) return send(res, 401, { err: '请先登录' });
-    const lv = accLevel(s.data.user);
-    if (lv < 2) return send(res, 403, { err: '无权限' });
-    const db = await readDB(); sweep(db);
-    const inQ = t => t.state === 'waiting' || t.state === 'called';
-    const all = listTickets(db, null);
-    send(res, 200, {
-      ok: true,
-      me: { username: s.data.user, level: lv, role: s.data.role, roleCn: ROLE_CN[lv] },
-      open: !!db.settings.open, notice: db.settings.notice || '',
-      features: FEATURES.filter(f => f.min <= lv),
-      queue: all.filter(inQ).map(t => ticketView(t, db.settings, all)),
-      done: all.filter(t => !inQ(t)).slice(0, 50).map(t => ticketView(t, db.settings, all)),
-      users: accList(db, s.data.user),
-      keyStat: { total: 0, free: 0, sealed: 0, void: 0 },
-      logs: (db.logs || []).filter(a => lv >= 3 || a.by === s.data.user).slice(0, 100).map(a => ({ ...a, ago: ago(a.at) }))
-    });
-  },
-  'GET /api/admin/audit': async (req, res) => {
-    const s = await getSession(req);
-    if (!s) return send(res, 401, { err: '请先登录' });
-    const lv = accLevel(s.data.user);
-    if (lv < 2) return send(res, 403, { err: '无权限' });
-    const db = await readDB();
-    send(res, 200, { ok: true, list: (db.logs || []).filter(a => lv >= 3 || a.by === s.data.user).slice(0, 100).map(a => ({ ...a, ago: ago(a.at) })) });
-  },
-  'POST /api/admin/toggle': async (req, res) => {
-    const s = await getSession(req); if (!s || accLevel(s.data.user) < 2) return send(res, 403, { err: '无权限' });
-    const db = await readDB(); db.settings.open = !db.settings.open; await writeDB(db);
-    await addAudit(s, db.settings.open ? '开放取号' : '暂停取号');
-    send(res, 200, { ok: true, open: !!db.settings.open });
-  },
-  'POST /api/admin/notice': async (req, res) => {
-    const s = await getSession(req); if (!s || accLevel(s.data.user) < 2) return send(res, 403, { err: '无权限' });
-    const b = await readBody(req); const db = await readDB();
-    db.settings.notice = String(b.notice || '').slice(0, 100); await writeDB(db);
-    await addAudit(s, '修改公告');
-    send(res, 200, { ok: true });
-  },
-  'POST /api/admin/next': async (req, res) => {
-    const s = await getSession(req); if (!s || accLevel(s.data.user) < 2) return send(res, 403, { err: '无权限' });
-    const db = await readDB(); sweep(db);
-    const t = listTickets(db, null).filter(x => x.state === 'waiting').sort((a, b) => (b.level - a.level) || (a.createdAt - b.createdAt))[0] || null;
-    if (t) { t.state = 'called'; t.calledAt = now(); t.calledBy = s.data.user; await writeDB(db); await addAudit(s, '叫号', t.no); }
-    send(res, 200, t ? { ok: true, no: t.no, name: t.user } : { ok: true, no: null });
-  },
-  'POST /api/admin/done': async (req, res) => {
-    const s = await getSession(req); if (!s || accLevel(s.data.user) < 2) return send(res, 403, { err: '无权限' });
-    const b = await readBody(req); const no = String(b.no || '').replace(/^0+/, '');
-    const db = await readDB();
-    const t = Object.values(db.tickets).find(x => String(x.no) === no && (x.state === 'waiting' || x.state === 'called'));
-    if (!t) return send(res, 404, { err: '没找到这个号' });
-    t.state = 'done'; t.doneAt = now(); await writeDB(db); await addAudit(s, '消号', t.no);
-    send(res, 200, { ok: true, no: t.no });
-  },
-  'POST /api/admin/bump': async (req, res) => {
-    const s = await getSession(req); if (!s || accLevel(s.data.user) < 2) return send(res, 403, { err: '无权限' });
-    const b = await readBody(req); const no = String(b.no || '').replace(/^0+/, '');
-    const db = await readDB();
-    const t = Object.values(db.tickets).find(x => String(x.no) === no && x.state === 'waiting');
-    if (!t) return send(res, 404, { err: '没找到这个号' });
-    t.level = Math.min(2, (t.level || 0) + 1); t.no = nextNo(db, t.level); await writeDB(db);
-    await addAudit(s, '提前号', t.no);
-    send(res, 200, { ok: true, no: t.no });
-  },
-  'POST /api/admin/remove': async (req, res) => {
-    const s = await getSession(req); if (!s || accLevel(s.data.user) < 2) return send(res, 403, { err: '无权限' });
-    const b = await readBody(req); const no = String(b.no || '').replace(/^0+/, '');
-    const db = await readDB();
-    const t = Object.values(db.tickets).find(x => String(x.no) === no && (x.state === 'waiting' || x.state === 'called'));
-    if (!t) return send(res, 404, { err: '没找到这个号' });
-    t.state = 'canceled'; t.doneAt = now(); await writeDB(db); await addAudit(s, '移出队列', t.no);
-    send(res, 200, { ok: true });
-  },
-  'POST /api/admin/reset': async (req, res) => {
-    const s = await getSession(req); if (!s || accLevel(s.data.user) < 2) return send(res, 403, { err: '无权限' });
-    const db = await readDB();
-    Object.values(db.tickets).forEach(t => { t.state = 'canceled'; t.doneAt = now(); });
-    db.seq = 0; await writeDB(db); await addAudit(s, '清空队列');
-    send(res, 200, { ok: true });
-  },
-  'POST /api/admin/reveal': async (req, res) => {
-    const s = await getSession(req); if (!s || accLevel(s.data.user) < 2) return send(res, 403, { err: '无权限' });
-    const b = await readBody(req); const u = String(b.username || '').trim();
-    const db = await readDB(); const a = db.accounts[u];
-    if (!a || accLevel(u) >= accLevel(s.data.user)) return send(res, 404, { err: '账号不存在或无权查看' });
-    await addAudit(s, '查看密码', u);
-    send(res, 200, { ok: true, pass: a.pass });
-  },
-  'POST /api/admin/resetpass': async (req, res) => {
-    const s = await getSession(req); if (!s || accLevel(s.data.user) < 2) return send(res, 403, { err: '无权限' });
-    const b = await readBody(req); const u = String(b.username || '').trim(); const np = String(b.password || '');
-    if (np.length < 6) return send(res, 400, { err: '密码至少 6 位' });
-    const db = await readDB(); const a = db.accounts[u];
-    if (!a || accLevel(u) >= accLevel(s.data.user)) return send(res, 404, { err: '账号不存在或无权操作' });
-    a.pass = hash(np); await writeDB(db); await addAudit(s, '重置密码', u);
-    send(res, 200, { ok: true, pass: np });
-  },
-  'POST /api/admin/toggleuser': async (req, res) => {
-    const s = await getSession(req); if (!s || accLevel(s.data.user) < 2) return send(res, 403, { err: '无权限' });
-    const b = await readBody(req); const u = String(b.username || '').trim();
-    const db = await readDB(); const a = db.accounts[u];
-    if (!a || accLevel(u) >= accLevel(s.data.user)) return send(res, 404, { err: '账号不存在或无权操作' });
-    a.disabled = !a.disabled; await writeDB(db);
-    if (a.disabled) await delSessionByUser(u);
-    await addAudit(s, a.disabled ? '禁用账号' : '解禁账号', u);
-    send(res, 200, { ok: true, disabled: !!a.disabled });
-  },
-  'POST /api/admin/setname': async (req, res) => {
-    const s = await getSession(req); if (!s || accLevel(s.data.user) < 3) return send(res, 403, { err: '只有 ROOT 能改昵称' });
-    const b = await readBody(req); const u = String(b.username || '').trim();
-    const db = await readDB(); const a = db.accounts[u];
-    if (!a) return send(res, 404, { err: '账号不存在' });
-    a.nick = String(b.name || '').slice(0, 20); await writeDB(db); await addAudit(s, '改昵称', u);
-    send(res, 200, { ok: true });
-  },
-  'POST /api/admin/setrole': async (req, res) => {
-    const s = await getSession(req); if (!s || accLevel(s.data.user) < 3) return send(res, 403, { err: '只有 ROOT 能提权 / 降级' });
-    const b = await readBody(req); const u = String(b.username || '').trim();
-    if (u === ROOT_USER) return send(res, 400, { err: '不能改 ROOT 自己的等级' });
-    const to = Number(b.role != null ? b.role : b.level); if (![1, 2].includes(to)) return send(res, 400, { err: '等级只能是 1（普通）或 2（管理员）' });
-    const db = await readDB(); const a = db.accounts[u];
-    if (!a) return send(res, 404, { err: '账号不存在' });
-    a.level = to; await writeDB(db); await addAudit(s, '改等级→' + to, u);
-    send(res, 200, { ok: true });
-  },
-  'POST /api/admin/deluser': async (req, res) => {
-    const s = await getSession(req); if (!s || accLevel(s.data.user) < 3) return send(res, 403, { err: '只有 ROOT 能删除账号' });
-    const b = await readBody(req); const u = String(b.username || '').trim();
-    if (u === ROOT_USER) return send(res, 400, { err: '不能删除 ROOT' });
-    const db = await readDB();
-    if (!db.accounts[u]) return send(res, 404, { err: '账号不存在' });
-    delete db.accounts[u];
-    Object.values(db.tickets).forEach(t => { if (t.user === u && (t.state === 'waiting' || t.state === 'called')) { t.state = 'canceled'; t.doneAt = now(); } });
-    await writeDB(db); await delSessionByUser(u); await addAudit(s, '删除账号', u);
-    send(res, 200, { ok: true });
-  },
-  'GET /api/admin/keys': async (req, res) => {
-    const s = await getSession(req); if (!s || accLevel(s.data.user) < 2) return send(res, 403, { err: '无权限' });
-    const db = await readDB();
-    const list = (db.keys || []).map(k => ({ key: k.key.slice(0, 4) + '****', state: k.usedBy ? 'sealed' : 'free', usedBy: k.usedBy || '', createdAt: k.createdAt || 0, usedAt: k.usedAt || 0 }));
-    send(res, 200, { ok: true, list, total: list.length, free: list.filter(k => k.state === 'free').length, sealed: list.filter(k => k.state === 'sealed').length });
-  },
-  'POST /api/admin/genkeys': async (req, res) => {
-    const s = await getSession(req); if (!s || accLevel(s.data.user) < 2) return send(res, 403, { err: '无权限' });
-    const b = await readBody(req); const n = Math.max(1, Math.min(50, Number(b.count) || 1));
-    const db = await readDB(); if (!db.keys) db.keys = [];
-    const out = [];
-    for (let i = 0; i < n; i++) { const k = newId().slice(0, 12); db.keys.push({ key: k, usedBy: '', createdAt: now(), usedAt: 0 }); out.push(k); }
-    await writeDB(db); await addAudit(s, '生成秘钥 ×' + n);
-    send(res, 200, { ok: true, keys: out, warn: '秘钥只显示这一次，记得马上复制保存' });
-  },
-  'POST /api/admin/voidkey': async (req, res) => {
-    const s = await getSession(req); if (!s || accLevel(s.data.user) < 2) return send(res, 403, { err: '无权限' });
-    const b = await readBody(req); const k = String(b.key || '').trim();
-    const db = await readDB(); const rec = (db.keys || []).find(x => x.key === k || x.key.slice(0, 4) === k.slice(0, 4));
-    if (!rec) return send(res, 404, { err: '没找到这枚秘钥' });
-    rec.usedBy = rec.usedBy || '已作废'; rec.usedAt = rec.usedAt || now();
-    await writeDB(db); await addAudit(s, '作废秘钥', k.slice(0, 4));
-    send(res, 200, { ok: true });
-  },
-  'POST /api/admin/revealkey': async (req, res) => {
-    const s = await getSession(req); if (!s || accLevel(s.data.user) < 2) return send(res, 403, { err: '无权限' });
-    const b = await readBody(req); const k = String(b.key || '').trim();
-    const db = await readDB(); const rec = (db.keys || []).find(x => x.key === k || x.key.startsWith(k));
-    if (!rec) return send(res, 404, { err: '没找到这枚秘钥' });
-    await addAudit(s, '查看秘钥明文', k.slice(0, 4));
-    send(res, 200, { ok: true, key: rec.key, usedBy: rec.usedBy || '' });
-  },
-  'POST /api/register': async (req, res) => {
-    const b = await readBody(req);
-    const user = String(b.username || b.user || '').trim();
-    const pass = String(b.password || b.pass || '');
-    const key = String(b.key || '').trim();
-    if (!user || !pass || !key) return send(res, 400, { err: '秘钥、账号、密码都要填' });
-    if (pass.length < 6) return send(res, 400, { err: '密码至少 6 位' });
-    if (user === ROOT_USER || user === ADMIN_USER) return send(res, 400, { err: '该账号已保留' });
-    const db = await readDB();
-    if (db.accounts[user]) return send(res, 409, { err: '账号已存在' });
-    const rec = (db.keys || []).find(k => k.key === key);
-    if (!rec) return send(res, 401, { err: '秘钥不存在' });
-    if (rec.usedBy) return send(res, 409, { err: '这枚秘钥已被 ' + (rec.usedBy === '已作废' ? '作废' : rec.usedBy) + ' 使用' });
-    rec.usedBy = user; rec.usedAt = now();
-    db.accounts[user] = { user, pass: hash(pass), level: 1, disabled: false, createdAt: now(), lastLoginAt: now(), createdBy: 'register' };
-    await writeDB(db);
-    const sid = makeSession(user, 'user');
-    send(res, 200, { ok: true, token: sid, user: { username: user, level: 1, role: 'user', roleCn: ROLE_CN[1] } }, { 'Set-Cookie': COOKIE_NAME + '=' + encodeURIComponent(sid) + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800' });
-  },
+R['POST /api/admin/setname']=async(req,res)=>{const db=await read();const a=me(db,req);const b=await body(req);
+ if(!a||a.disabled||a.level<3)return send(res,403,{err:'仅 ROOT 可改昵称'});
+ const u=String(b.user||'');const t=db.accounts[u];
+ if(!t||t.level>=a.level||t.user===a.user)return send(res,404,{err:'账号不存在或无权管理'});
+ t.name=String(b.name||'').trim().slice(0,20)||null;await write(db);send(res,200,{ok:true});};
 
-  'POST /api/logout': async (req, res) => {
-    const s = await getSession(req);
-    if (s) await delSession(s.sid);
-    send(res, 200, { ok: true }, {
-      'Set-Cookie': COOKIE_NAME + '=; HttpOnly; Path=/; Max-Age=0'
-    });
-  },
+R['POST /api/admin/resetpass']=async(req,res)=>{const db=await read();const a=me(db,req);const b=await body(req);
+ if(!a||a.disabled||a.level<2)return send(res,403,{err:'无权限'});
+ const u=String(b.user||'');const p=String(b.pass||'');
+ if(!valPass(p))return send(res,400,{err:'密码至少 6 位'});
+ const t=u===ROOT_USER?null:db.accounts[u];
+ if(!t||t.level>=a.level||t.user===a.user)return send(res,404,{err:'账号不存在或无权管理'});
+ t.pass=p;await write(db);send(res,200,{ok:true});};
 
-  'GET /api/tickets': async (req, res) => {
-    const db = await readDB();
-    const s = await getSession(req);
-    const me = s && s.data.role === 'user' ? s.data.user : null;
-    send(res, 200, { ok: true, list: listTickets(db, me), serverTime: now() });
-  },
+R['POST /api/admin/deluser']=async(req,res)=>{const db=await read();const a=me(db,req);const b=await body(req);
+ if(!a||a.disabled||a.level<2)return send(res,403,{err:'无权限'});
+ const u=String(b.user||''),p=String(b.pass||'');
+ const t=u===ROOT_USER?null:db.accounts[u];
+ if(!t||t.level>=a.level||t.user===a.user)return send(res,404,{err:'账号不存在或无权管理'});
+ if(t.pass!==p)return send(res,400,{err:'对方密码错误'});
+ delete db.accounts[u];
+ Object.values(db.tickets).forEach(x=>{if(x.user===u&&x.state==='waiting'){x.state='canceled';x.doneAt=now();}});
+ await write(db);send(res,200,{ok:true});};
 
-  'POST /api/tickets': async (req, res) => {
-    const s = await getSession(req);
-    if (!s) return send(res, 401, { err: '请先登录' });
-    const db = await readDB();
-    sweep(db);
-    if (s.data.role === 'user') {
-      if (!db.settings.open) return send(res, 403, { err: '主播还没开放取号，稍后再来' });
-      const old = Object.values(db.tickets).filter(t => t.user === s.data.user && (t.state === 'waiting' || t.state === 'called'));
-      if (old.length) return send(res, 409, { err: '您已有正在排队的号，请先完成或取消' });
-    }
-    const b = await readBody(req);
-    const level = Math.max(0, Math.min(2, Number(b.level) || 0));
-    const id = newId();
-    const t = now();
-    db.tickets[id] = {
-      id, no: nextNo(db, level), user: s.data.user, level,
-      state: 'waiting', createdAt: t, expiresAt: t + TICKET_VALID_MINUTES * 60000,
-      calledAt: 0, calledBy: '', doneAt: 0
-    };
-    await writeDB(db);
-    send(res, 200, { ok: true, ticket: publicTicket(db.tickets[id], db.settings) });
-  },
+R['GET /api/admin/keys']=async(req,res)=>{const db=await read();const a=me(db,req);
+ if(!a||a.disabled||a.level<1)return send(res,403,{err:'无权限'});
+ const list=Object.values(db.keys).sort((x,y)=>y.at-x.at).map(k=>({id:k.id,code:k.code,used:k.used,by:k.by,at:k.at,canDel:!k.used&&k.by===a.user}));
+ send(res,200,{ok:true,list});};
 
-  'POST /api/tickets/call': async (req, res) => {
-    const s = await getSession(req);
-    if (!s || s.data.role === 'user') return send(res, 403, { err: '无权限' });
-    const db = await readDB();
-    sweep(db);
-    const b = await readBody(req);
-    const list = Object.values(db.tickets).filter(t => t.state === 'waiting');
-    if (!list.length) return send(res, 404, { err: '没有等待中的号' });
-    list.sort((a, b2) => (b2.level - a.level) || (a.createdAt - b2.createdAt));
-    const pick = list[0];
-    pick.state = 'called'; pick.calledAt = now(); pick.calledBy = s.data.user;
-    await writeDB(db);
-    send(res, 200, { ok: true, ticket: publicTicket(pick, db.settings) });
-  },
+R['POST /api/admin/genkey']=async(req,res)=>{const db=await read();const a=me(db,req);
+ if(!a||a.disabled||a.level<2)return send(res,403,{err:'无权限'});
+ const id=newId();db.keys[id]={id,code:genKey(),used:false,by:a.user,at:now()};await write(db);
+ send(res,200,{ok:true,key:db.keys[id]});};
 
-  'POST /api/tickets/:id/done': async (req, res, ctx) => {
-    const s = await getSession(req);
-    if (!s) return send(res, 401, { err: '请先登录' });
-    const db = await readDB();
-    const t = db.tickets[ctx.params.id];
-    if (!t) return send(res, 404, { err: '号不存在' });
-    if (!canManage(t.user, s)) return send(res, 403, { err: '无权限' });
-    t.state = 'done'; t.doneAt = now();
-    await writeDB(db);
-    send(res, 200, { ok: true, ticket: publicTicket(t, db.settings) });
-  },
+R['POST /api/admin/delkey']=async(req,res)=>{const db=await read();const a=me(db,req);const b=await body(req);
+ if(!a||a.disabled||a.level<2)return send(res,403,{err:'无权限'});
+ const k=db.keys[String(b.id||'')];if(!k)return send(res,404,{err:'秘钥不存在'});
+ if(k.used||k.by!==a.user)return send(res,403,{err:'只能删除自己生成的未使用秘钥'});
+ delete db.keys[String(b.id)];await write(db);send(res,200,{ok:true});};
 
-  'POST /api/tickets/:id/cancel': async (req, res, ctx) => {
-    const s = await getSession(req);
-    if (!s) return send(res, 401, { err: '请先登录' });
-    const db = await readDB();
-    const t = db.tickets[ctx.params.id];
-    if (!t) return send(res, 404, { err: '号不存在' });
-    if (!canManage(t.user, s)) return send(res, 403, { err: '无权限' });
-    t.state = 'canceled'; t.doneAt = now();
-    await writeDB(db);
-    send(res, 200, { ok: true, ticket: publicTicket(t, db.settings) });
-  },
+R['POST /api/take']=async(req,res)=>{const db=await read();const a=me(db,req);
+ if(!a||a.disabled||a.level<1)return send(res,401,{err:'请先登录'});
+ if(!db.open)return send(res,400,{err:'当前已暂停取号'});
+ sweep(db);
+ if(Object.values(db.tickets).some(t=>t.user===a.user&&t.state==='waiting'))return send(res,409,{err:'您已在排队中'});
+ db.seq=(db.seq||0)+1;const t=now();
+ const no=String(db.seq).padStart(3,'0');
+ db.tickets[no]={no,user:a.user,state:'waiting',createdAt:t,expiresAt:t+TICKET_MIN*60000,doneAt:0};
+ await write(db);send(res,200,{ok:true,no});};
 
-  'GET /api/accounts': async (req, res) => {
-    const s = await getSession(req);
-    if (!s || s.data.role === 'user') return send(res, 403, { err: '无权限' });
-    const db = await readDB();
-    send(res, 200, {
-      ok: true,
-      list: Object.values(db.accounts).map(publicAccount)
-        .sort((a, b) => a.createdAt - b.createdAt)
-    });
-  },
+R['POST /api/cancel']=async(req,res)=>{const db=await read();const a=me(db,req);
+ if(!a||a.disabled||a.level<1)return send(res,401,{err:'请先登录'});
+ const b=await body(req);const no=String(b.no||'');const t=db.tickets[no];
+ if(!t||t.state!=='waiting')return send(res,404,{err:'该号不在排队中'});
+ if(t.user!==a.user&&a.level<2)return send(res,403,{err:'只能取消自己的号'});
+ t.state='canceled';t.doneAt=now();await write(db);send(res,200,{ok:true});};
 
-  'POST /api/accounts': async (req, res) => {
-    const s = await getSession(req);
-    if (!s || s.data.role === 'user') return send(res, 403, { err: '无权限' });
-    const b = await readBody(req);
-    // 兼容：前端发 username/password，旧代码发 user/pass
-    const user = String(b.user || b.username || '').trim();
-    const pass = String(b.pass || b.password || '');
-    const level = Math.max(0, Math.min(2, Number(b.level) || 0));
-    if (!user || !pass) return send(res, 400, { err: '账号和密码不能为空' });
-    if (pass.length < 6) return send(res, 400, { err: '密码至少 6 位' });
-    if (user === ROOT_USER || user === ADMIN_USER) return send(res, 400, { err: '该账号已保留' });
-    const db = await readDB();
-    if (db.accounts[user]) return send(res, 409, { err: '账号已存在' });
-    db.accounts[user] = {
-      user, pass: hash(pass), level,
-      createdAt: now(), lastLoginAt: 0, createdBy: s.data.user
-    };
-    await writeDB(db);
-    send(res, 200, { ok: true, account: publicAccount(db.accounts[user]) });
-  },
+R['POST /api/admin/toggle']=async(req,res)=>{const db=await read();const a=me(db,req);
+ if(!a||a.disabled||a.level<2)return send(res,403,{err:'无权限'});
+ db.open=!db.open;await write(db);send(res,200,{ok:true,open:db.open});};
 
-  'POST /api/accounts/:user/reset': async (req, res, ctx) => {
-    const s = await getSession(req);
-    if (!s || s.data.role === 'user') return send(res, 403, { err: '无权限' });
-    const b = await readBody(req);
-    const pass = String(b.pass || '');
-    if (pass.length < 6) return send(res, 400, { err: '密码至少 6 位' });
-    const db = await readDB();
-    const a = db.accounts[decodeURIComponent(ctx.params.user)];
-    if (!a) return send(res, 404, { err: '账号不存在' });
-    a.pass = hash(pass);
-    await writeDB(db);
-    send(res, 200, { ok: true });
-  },
+R['POST /api/admin/next']=async(req,res)=>{const db=await read();const a=me(db,req);
+ if(!a||a.disabled||a.level<2)return send(res,403,{err:'无权限'});
+ const q=qList(db);if(!q.length)return send(res,404,{err:'没有等待中的号'});
+ send(res,200,{ok:true,ticket:q[0]});};
 
-  'DELETE /api/accounts/:user': async (req, res, ctx) => {
-    const s = await getSession(req);
-    if (!s || s.data.role === 'user') return send(res, 403, { err: '无权限' });
-    const db = await readDB();
-    const u = decodeURIComponent(ctx.params.user);
-    if (!db.accounts[u]) return send(res, 404, { err: '账号不存在' });
-    delete db.accounts[u];
-    Object.values(db.tickets).forEach(t => {
-      if (t.user === u && (t.state === 'waiting' || t.state === 'called')) {
-        t.state = 'canceled'; t.doneAt = now();
-      }
-    });
-    await writeDB(db);
-    send(res, 200, { ok: true });
-  },
+R['POST /api/admin/done']=async(req,res)=>{const db=await read();const a=me(db,req);const b=await body(req);
+ if(!a||a.disabled||a.level<2)return send(res,403,{err:'无权限'});
+ const t=db.tickets[String(b.no||'')];if(!t||t.state!=='waiting')return send(res,404,{err:'该号不在排队中'});
+ t.state='done';t.doneAt=now();await write(db);send(res,200,{ok:true});};
 
-  'GET /api/settings': async (req, res) => {
-    const s = await getSession(req);
-    if (!s || s.data.role === 'user') return send(res, 403, { err: '无权限' });
-    const db = await readDB();
-    send(res, 200, { ok: true, settings: db.settings });
-  },
+R['POST /api/admin/remove']=async(req,res)=>{const db=await read();const a=me(db,req);const b=await body(req);
+ if(!a||a.disabled||a.level<2)return send(res,403,{err:'无权限'});
+ const t=db.tickets[String(b.no||'')];if(!t||t.state!=='waiting')return send(res,404,{err:'该号不在排队中'});
+ t.state='canceled';t.doneAt=now();await write(db);send(res,200,{ok:true});};
 
-  'POST /api/settings': async (req, res) => {
-    const s = await getSession(req);
-    if (!s || s.data.role === 'user') return send(res, 403, { err: '无权限' });
-    const b = await readBody(req);
-    const db = await readDB();
-    if (typeof b.host === 'string') db.settings.host = b.host.slice(0, 200);
-    if (typeof b.secret === 'string') db.settings.secret = b.secret.slice(0, 200);
-    if (b.levelNames && typeof b.levelNames === 'object') {
-      [0, 1, 2].forEach(k => {
-        if (typeof b.levelNames[k] === 'string' && b.levelNames[k].trim()) {
-          db.settings.levelNames[k] = b.levelNames[k].trim().slice(0, 20);
-        }
-      });
-    }
-    await writeDB(db);
-    send(res, 200, { ok: true, settings: db.settings });
-  },
+R['POST /api/admin/reset']=async(req,res)=>{const db=await read();const a=me(db,req);
+ if(!a||a.disabled||a.level<2)return send(res,403,{err:'无权限'});
+ Object.values(db.tickets).forEach(t=>{if(t.state==='waiting'){t.state='canceled';t.doneAt=now();}});
+ db.seq=0;await write(db);send(res,200,{ok:true});};
 
-  'GET /api/export': async (req, res) => {
-    const s = await getSession(req);
-    if (!s || s.data.user !== ROOT_USER) return send(res, 403, { err: '仅 root 可导出' });
-    const db = await readDB();
-    send(res, 200, {
-      ok: true,
-      exportedAt: new Date().toISOString(),
-      accounts: Object.values(db.accounts).map(a => ({
-        user: a.user, level: a.level, createdAt: a.createdAt
-      })),
-      tickets: Object.values(db.tickets).map(t => ({
-        no: t.no, user: t.user, level: t.level, state: t.state,
-        createdAt: new Date(t.createdAt).toLocaleString('zh-CN'),
-        doneAt: t.doneAt ? new Date(t.doneAt).toLocaleString('zh-CN') : ''
-      }))
-    });
-  }
-};
+R['POST /api/register']=async(req,res)=>{const db=await read();const b=await body(req);
+ const u=String(b.user||'').trim(),p=String(b.pass||''),k=String(b.key||'').trim().toUpperCase();
+ if(!valUser(u)||!valPass(p)||!k)return send(res,400,{err:'请完整填写'});
+ if(u===ROOT_USER||db.accounts[u])return send(res,409,{err:'账号已存在'});
+ const key=Object.values(db.keys).find(x=>x.code.toUpperCase()===k);
+ if(!key||key.used){const acc=Object.values(db.accounts).find(x=>x.key&&x.key.code.toUpperCase()===k);if(acc)return send(res,400,{err:'该秘钥已被 '+acc.user+' 使用'});return send(res,400,{err:'秘钥无效'});}
+ key.used=true;key.usedBy=u;
+ db.accounts[u]={user:u,pass:p,level:1,createdAt:now(),lastLoginAt:now(),disabled:false,key:{code:key.code,used:true}};
+ await write(db);send(res,200,{ok:true},{ 'Set-Cookie':login(u) });};
 
-/* ============ Vercel / 本地入口 ============ */
-function matchRoute(method, url) {
-  const p = url.split('?')[0];
-  for (const key of Object.keys(routes)) {
-    const [m, tpl] = key.split(' ');
-    if (m !== method) continue;
-    const rp = [];
-    const re = new RegExp('^' + tpl.replace(/:([A-Za-z0-9_]+)/g, (_, k) => { rp.push(k); return '([^/]+)'; }) + '$');
-    const mt = p.match(re);
-    if (mt) {
-      const params = {};
-      rp.forEach((k, i) => params[k] = decodeURIComponent(mt[i + 1]));
-      return { handler: routes[key], params };
-    }
-  }
-  return null;
-}
-
-process.on('uncaughtException', e => console.error('FATAL', e && e.stack || e));
-process.on('unhandledRejection', e => console.error('FATAL_REJECT', e && e.stack || e));
-async function handle(req, res) {
-  const r = matchRoute(req.method, req.url || '/');
-  if (!r) return send(res, 404, { err: '接口不存在', path: req.url });
-  try {
-    await r.handler(req, res, { params: r.params, db: null });
-  } catch (e) {
-    console.error('REQ_ERR', req.method, req.url, e && e.stack || e);
-    send(res, 500, { err: '服务器错误', msg: String(e && e.message || e), kv: getKv() ? getKv().url : null });
-  }
-}
-
-if (require.main === module) { require('http').createServer((q, s) => handle(q, s)).listen(Number(ENV.PORT || 3000), '0.0.0.0'); }
-module.exports = (req, res) => handle(req, res);
-
-if (require.main === module) {
-  const srv = http.createServer((req, res) => {
-    if ((req.url || '').startsWith('/api/')) return handle(req, res);
-    // 本地开发：返回 public/index.html
-    const file = path.join(__dirname, '..', 'public', 'index.html');
-    try {
-      const html = fs.readFileSync(file);
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end(html);
-    } catch (e) {
-      res.writeHead(404); res.end('index.html not found');
-    }
-  });
-  srv.listen(process.env.PORT||3000, () => console.log('http://localhost:3000'));
-}
-// 本地自启（Vercel 下 require.main 不是本文件，不会执行）
-if (!process.env.VERCEL && require.main === module) {
-  require('http').createServer((q, s2) => handle(q, s2)).listen(Number(process.env.PORT || 3000), '127.0.0.1', () => console.log('listening'));
-}
-// 被 require 时也自启（仅本地：存在 KV 环境变量且非 Vercel）
-if (!process.env.VERCEL && process.env.KV_REST_API_URL && !global.__mkqStarted) {
-  global.__mkqStarted = true;
-  require('http').createServer((q, s2) => handle(q, s2)).listen(Number(process.env.PORT || 3000), '127.0.0.1');
-}
+function match(m,u){for(const k of Object.keys(R)){const[x,t]=k.split(' ');if(x!==m)continue;const ps=[];
+ const re=new RegExp('^'+t.replace(/:([A-Za-z0-9_]+)/g,(_,n)=>{ps.push(n);return'([^/]+)'})+'$');const mt=u.split('?')[0].match(re);
+ if(mt){const o={};ps.forEach((n,i)=>o[n]=decodeURIComponent(mt[i+1]));return{h:R[k],p:o};}}return null;}
+async function handle(req,res){const r=match(req.method,req.url||'/');
+ if(!r)return send(res,404,{err:'接口不存在'});
+ try{await r.h(req,res,{params:r.p});}catch(e){send(res,500,{err:'服务器错误',msg:String(e&&e.message||e)});}}
+module.exports=(req,res)=>handle(req,res);
+if(require.main===module){http.createServer((req,res)=>{if((req.url||'').startsWith('/api/'))return handle(req,res);
+ try{res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(fs.readFileSync(path.join(__dirname,'..','public','index.html')));}catch(e){res.writeHead(404);res.end('no index');}}).listen(Number(ENV.PORT)||3000,()=>console.log('up'));}
