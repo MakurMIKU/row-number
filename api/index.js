@@ -64,8 +64,16 @@ const ROOT={user:null,pass:null,level:3,name:'ROOT',createdAt:0,lastLoginAt:0,di
 function rootAcc(){return Object.assign({},ROOT,{user:ROOT_USER,pass:ROOT_PASS});}
 function find(db,name){if(name===ROOT_USER)return rootAcc();return db.accounts[name]||null;}
 /* 客户端只拿身份标识 + 版本号；等级永远由服务器算 */
-function sessUser(db,tok){if(!tok)return null;const s=db.sessions&&db.sessions[tok];if(!s)return null;if(s.exp<now()){delete db.sessions[tok];return null;}return s.user;}
-function me(db,req){let u=null;try{u=sessUser(db,cookie(req)[COOKIE]);}catch(e){dbg('sessUser-throw',String(e&&e.message||e));throw e;}if(!u)return null;const a=find(db,u);if(!a)return null;if(a.disabled)return{level:0,disabled:true,user:u,isRoot:u===ROOT_USER};return a;}
+function b64u(b){return Buffer.from(b).toString('base64').replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+function u64u(s){s=String(s).replace(/-/g,'+').replace(/_/g,'/');return Buffer.from(s+'==='.slice(0,(4-s.length%4)%4),'base64').toString('utf8');}
+let authVer=1;
+const JWT_OK=()=>!!ENV.JWT_SECRET;
+function signToken(u){const h=b64u(JSON.stringify({alg:'HS256',typ:'JWT'})),pl=b64u(JSON.stringify({u,av:authVer}));const d=h+'.'+pl;return d+'.'+b64u(crypto.createHmac('sha256',ENV.JWT_SECRET).update(d).digest());}
+function verifyToken(t){try{const[i,pl,sig]=String(t||'').split('.');if(!i||!pl||!sig)return null;const x=Buffer.from(b64u(crypto.createHmac('sha256',ENV.JWT_SECRET).update(i+'.'+pl).digest()));const y=Buffer.from(u64u(sig));if(x.length!==y.length||!crypto.timingSafeEqual(x,y))return null;const c=JSON.parse(u64u(pl));if(c.av!==authVer)return null;return c.u;}catch(e){return null;}}
+function me(db,req){try{
+ const c=cookie(req);const u=JWT_OK()?verifyToken(c[COOKIE]):sessUser(db,c[COOKIE]);
+ const a=u?find(db,u):null;if(!a)return null;if(a.disabled)return{level:0,disabled:true,user:u,isRoot:u===ROOT_USER};return a;
+}catch(e){dbg('me-throw',String(e&&e.message||e));return null;}}
 function start(db,user){const tok=newId();if(!db.sessions)db.sessions={};db.sessions[tok]={user,exp:now()+MINUTES*60000};return tok;}
 function loginCookie(tok,max){return COOKIE+'='+tok+'; HttpOnly; SameSite=Lax; Path=/; Max-Age='+max;}
 function bump(db){db.authVersion=(db.authVersion||0)+1;/*不清空所有人会话；被改动的账号因版本变化自动失效*/}
@@ -79,9 +87,9 @@ function genKey(){return 'PP-'+crypto.randomBytes(4).toString('hex').toUpperCase
 function identity(db,a){if(!a)return{user:null,level:LV.VISITOR,disabled:false,isRoot:false,authVersion:db.authVersion||1};return{user:a.user,name:a.name||null,level:a.isRoot?LV.ROOT:a.level,disabled:!!a.disabled,isRoot:!!a.isRoot,authVersion:db.authVersion||1};}
 
 const R={};
-const need=async(req,res,min)=>{const db=await read();const a=me(db,req);if(!a){send(res,401,{err:'请先登录',auth:identity(db,null)});return null;}if(a.disabled){send(res,403,{err:'账号已禁用',auth:identity(db,a)});return null;}if(min&&a.level<min){send(res,403,{err:'无权限',auth:identity(db,a)});return null;}return{db,a};};
+const need=async(req,res,min)=>{const db=await read();authVer=db.authVersion||1;const a=me(db,req);if(!a){send(res,401,{err:'请先登录',auth:identity(db,null)});return null;}if(a.disabled){send(res,403,{err:'账号已禁用',auth:identity(db,a)});return null;}if(min&&a.level<min){send(res,403,{err:'无权限',auth:identity(db,a)});return null;}return{db,a};};
 
-R['GET /api/status']=async(req,res)=>{const db=await read();const a=me(db,req);const q=qList(db);
+R['GET /api/status']=async(req,res)=>{const db=await read();authVer=db.authVersion||1;const a=me(db,req);const q=qList(db);
  send(res,200,{ok:true,ver:VER,storage:redisCfg()?(redisCfg().rest?'kv-rest':'redis'):'file',dbError:why||null,open:db.open,notice:db.notice,auth:identity(db,a),
  queue:q.map(t=>Object.assign({},t,{mine:a&&!a.disabled&&a.level>=LV.USER&&t.user===a.user})),
  my:a&&a.level>=LV.USER&&!a.disabled?q.find(t=>t.user===a.user)||null:null});};
@@ -222,7 +230,7 @@ R['POST /api/register']=async(req,res)=>{const db=await read();const b=await bod
  if(!key||key.used){const acc=Object.values(db.accounts).find(x=>x.key&&x.key.code.toUpperCase()===k);if(acc)return send(res,400,{err:'该秘钥已被 '+acc.user+' 使用'});return send(res,400,{err:'秘钥无效'});}
  key.used=true;key.usedBy=u;
  db.accounts[u]={user:u,pass:p,level:1,name:null,createdAt:now(),lastLoginAt:now(),disabled:false,key:{code:key.code,used:true}};
- const tok=start(db,u);await write(db);
+ const tok=JWT_OK()?signToken(u):start(db,u);if(!JWT_OK())await write(db);
  send(res,200,{ok:true,auth:identity(db,db.accounts[u])},{'Set-Cookie':loginCookie(tok,60*24*30)});};
 
 function match(m,u){for(const k of Object.keys(R)){const[x,t]=k.split(' ');if(x!==m)continue;const ps=[];
