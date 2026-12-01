@@ -65,7 +65,7 @@ function rootAcc(){return Object.assign({},ROOT,{user:ROOT_USER,pass:ROOT_PASS})
 function find(db,name){if(name===ROOT_USER)return rootAcc();return db.accounts[name]||null;}
 /* 客户端只拿身份标识 + 版本号；等级永远由服务器算 */
 function sessUser(db,tok){if(!tok)return null;const s=db.sessions&&db.sessions[tok];if(!s)return null;if(s.exp<now()){delete db.sessions[tok];return null;}return s.user;}
-function me(db,req){const u=sessUser(db,cookie(req)[COOKIE]);if(!u)return null;const a=find(db,u);if(!a)return null;if(a.disabled)return{level:0,disabled:true,user:u,isRoot:u===ROOT_USER};return a;}
+function me(db,req){let u=null;try{u=sessUser(db,cookie(req)[COOKIE]);}catch(e){dbg('sessUser-throw',String(e&&e.message||e));throw e;}if(!u)return null;const a=find(db,u);if(!a)return null;if(a.disabled)return{level:0,disabled:true,user:u,isRoot:u===ROOT_USER};return a;}
 function start(db,user){const tok=newId();if(!db.sessions)db.sessions={};db.sessions[tok]={user,exp:now()+MINUTES*60000};return tok;}
 function loginCookie(tok,max){return COOKIE+'='+tok+'; HttpOnly; SameSite=Lax; Path=/; Max-Age='+max;}
 function bump(db){db.authVersion=(db.authVersion||0)+1;/*不清空所有人会话；被改动的账号因版本变化自动失效*/}
@@ -228,9 +228,22 @@ R['POST /api/register']=async(req,res)=>{const db=await read();const b=await bod
 function match(m,u){for(const k of Object.keys(R)){const[x,t]=k.split(' ');if(x!==m)continue;const ps=[];
  const re=new RegExp('^'+t.replace(/:([A-Za-z0-9_]+)/g,(_,n)=>{ps.push(n);return'([^/]+)'})+'$');const mt=u.split('?')[0].match(re);
  if(mt){const o={};ps.forEach((n,i)=>o[n]=decodeURIComponent(mt[i+1]));return{h:R[k],p:o};}}return null;}
-async function handle(req,res){const r=match(req.method,req.url||'/');
- if(!r)return send(res,404,{err:'接口不存在'});
- try{await r.h(req,res,{params:r.p});}catch(e){const msg=String(e&&e.message||e);console.error('[ERR]',req.method,req.url,msg);send(res,500,{err:'服务器错误',msg:msg,detail:why||undefined,ver:VER});}}
+const dbgLog=[];const DT0=Date.now();
+function dbg(m,o){dbgLog.push({t:Date.now()-DT0,m,...(o||{})});console.log('[DBG]',m,o?JSON.stringify(o):'');}
+async function dbgRun(){
+  dbg('boot',{pid:process.pid,ver:VER,node:process.version,REDIS_URL:!!ENV.REDIS_URL,KV_URL:ENV.KV_REST_API_URL||null,KV_TOKEN:ENV.KV_REST_API_TOKEN?String(ENV.KV_REST_API_TOKEN).slice(0,4)+'…':null,UP_URL:ENV.UPSTASH_REDIS_REST_URL||null});
+  try{dbg('cfg',{mode:redisCfg()?(redisCfg().rest?'rest':'tls'):'none',host:redisCfg()&&redisCfg().host,port:redisCfg()&&redisCfg().port});}catch(e){dbg('cfg-err',String(e&&e.message||e));}
+  try{const v=await redisGet('__dbg');dbg('redisGet-ok',{v:v===null?'null':String(v).slice(0,50)});}catch(e){dbg('redisGet-fail',String(e&&e.message||e));}
+  try{const d=await read();dbg('read-ok',{accounts:Object.keys(d.accounts||{}).length,sessions:Object.keys(d.sessions||{}).length});}catch(e){dbg('read-fail',String(e&&e.message||e));}
+  try{const b=body;dbg('bodyType',typeof b);}catch(e){}
+  return dbgLog;
+}
+async function handle(req,res){if((req.url||'').startsWith('/api/__dbg')){const log=await dbgRun();dbgLog.length=0;return send(res,200,{ok:true,log});}
+ const r=match(req.method,req.url||'/');
+ if((req.url||'').startsWith('/api/__boom')){const x=Object.create(null);x.read=()=>{};return x.read(db);}
+if(!r)return send(res,404,{err:'接口不存在'});
+ dbg('req',{m:req.method,u:req.url,hasCookie:!!cookie(req).headers});
+ try{await r.h(req,res,{params:r.p});}catch(e){const msg=String(e&&e.message||e);try{dbg('handler-throw',msg);}catch(_){}console.error('[ERR]',req.method,req.url,msg);send(res,500,{err:'服务器错误',msg:msg,detail:why||undefined,ver:VER});}}
 module.exports=(req,res)=>handle(req,res);
 if(require.main===module){http.createServer((req,res)=>{if((req.url||'').startsWith('/api/'))return handle(req,res);
  try{res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(fs.readFileSync(path.join(__dirname,'..','public','index.html')));}catch(e){res.writeHead(404);res.end('no index');}}).listen(Number(ENV.PORT)||3000,()=>console.log('up',VER));}
