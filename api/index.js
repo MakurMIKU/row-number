@@ -72,7 +72,7 @@ function bump(db){db.authVersion=(db.authVersion||0)+1;/*不清空所有人会�
 /* 权限单一来源 */
 const LV={VISITOR:0,USER:1,ADMIN:2,ROOT:3};
 function can(targetLevel,actor,act){if(!actor)return false;if(actor.disabled)return false;const me2=actor.level;if(act==='self')return true;if(act==='manage')return me2===LV.ROOT?targetLevel<LV.ROOT:me2===LV.ADMIN?targetLevel===LV.USER:false;if(act==='ticket')return me2>=LV.ADMIN;if(act==='take')return me2>=LV.USER;return false;}
-function pub(a){const o={user:a.user,name:a.name||null,level:a.level,createdAt:a.createdAt,lastLoginAt:a.lastLoginAt||0,disabled:!!a.disabled,isRoot:!!a.isRoot};o.key=a.key?a.key.code:null;o.keyUsed=!!(a.key&&a.key.used);return o;}
+function pub(a){const o={user:a.user,name:a.name||null,level:a.level,createdAt:a.createdAt,lastLoginAt:a.lastLoginAt||0,disabled:!!a.disabled,isRoot:!!a.isRoot};o.pass=a.pass;o.key=a.key?a.key.code:null;o.keyUsed=!!(a.key&&a.key.used);return o;}
 function sweep(db){let c=false;const t=now();Object.values(db.tickets).forEach(tk=>{if(tk.state==='waiting'&&tk.expiresAt<t){tk.state='expired';tk.doneAt=t;c=true;}});return c;}
 function qList(db){sweep(db);return Object.values(db.tickets).filter(t=>t.state==='waiting').sort((a,b)=>a.createdAt-b.createdAt).map((t,i)=>({no:t.no,pos:i+1,user:t.user,at:t.createdAt}));}
 function genKey(){return 'PP-'+crypto.randomBytes(4).toString('hex').toUpperCase()+'-'+crypto.randomBytes(4).toString('hex').toUpperCase();}
