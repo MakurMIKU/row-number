@@ -89,7 +89,7 @@ function confirmBox(title,text,fn,danger){
   <div class="row"><button class="btn ghost" id="cNo">取消</button><button class="btn ${danger?'bad':''}" id="cYes">确认</button></div>`);
  $('#cNo').onclick=closeModal;
  $('#cYes').onclick=async b=>{b.disabled=true;try{await fn();closeModal();}catch(e){toast(e.message,'e');b.disabled=false;b.textContent='确认';}};}
-function setPill(){const p=$('#pill');p.className='pill '+(ST.open?'on':'off');p.querySelector('span').textContent=ST.open?'正在取号':'暂停取号';}
+function setPill(){const p=$('#pill');const s=p.querySelector('span');if(ST.__net===false){p.className='pill off';s.textContent='连接失败，重试中';return;}if(ST.__net===0){p.className='pill off';s.textContent='连接中…';return;}p.className='pill '+(ST.open?'on':'off');s.textContent=ST.open?'正在取号':'暂停取号';}
 
 /* ===== 登录 / 注册 ===== */
 function authHTML(){
@@ -148,7 +148,7 @@ async function usersHTML(){
    <div class="uv"><span>秘钥：</span><code>${u.key?esc(u.key):(u.keyUsed?'（已使用）':'（无）')}</code>
    ${u.key?`<button class="mini" data-copy="${esc(u.key)}">复制</button>`:(u.keyUsed?`<button class="mini" data-reissue="${esc(u.user)}">补发秘钥</button>`:'')}</div>`;
   const acts=`<div class="acts">
-   ${ME.level>=3&&u.user!=='root'?`<button class="mini p" data-role="${esc(u.user)}" data-lv="${u.level}">🔁 修改权限</button>`:''}
+   ${ME.isRoot&&!u.isRoot?`<button class="mini p" data-role="${esc(u.user)}" data-lv="${u.level}">🔁 修改权限</button>`:''}
    ${u.user!=='root'&&(ME.level>=2||u.level<ME.level)?`<button class="mini" data-reset="${esc(u.user)}">🔄 重置密码</button>`:''}
    ${u.user!=='root'&&ME.level>=2?`<button class="mini d" data-del="${esc(u.user)}">🗑 删除账户</button>`:''}</div>`;
   return `<div class="ur ${u.disabled?'off':''}">${info}${u.user!=='root'&&(ME.level>=2||u.level<ME.level)?acts:''}</div>`;
@@ -166,8 +166,8 @@ async function keysHTML(){if(ME.level<2)return '';
 }
 async function adminHTML(){
  const [us,ks]=await Promise.all([usersHTML(),keysHTML()]);
- return `<div class="card"><h2>👥 账号管理 <span class="n">${ME.level>=3?'ROOT 可见全部':'仅显示比你等级低的人'}</span></h2>
-  <div class="msg s" style="font-size:12.5px">${ME.level>=3?'你是 ROOT：可查看所有账号、修改权限（普通用户 ⇄ 管理员），点击下方等级可修改。':'你只能查看普通用户和自己的账号。'}</div>
+ return `<div class="card"><h2>👥 账号管理 <span class="n">${ME.level>=3?'ROOT 可见全部':'仅显示普通用户和自己'}</span></h2>
+  <div class="msg s" style="font-size:12.5px">${ME.level>=3?'你是 ROOT：可查看所有账号、修改权限（普通用户 ⇄ 管理员），点击下方等级可修改。':'你只能查看普通用户和自己的账号，ROOT 和管理员对你不可见。'}</div>
   <div class="utb">${us}</div>
   </div>
  <div class="card"><h2>🔑 秘钥管理</h2>
@@ -183,7 +183,7 @@ function viewMe(){
    ${ME.pass?`<button class="mini" data-copy="${esc(ME.pass)}">复制</button>`:''}</div>
   <div class="uv"><span style="width:64px;color:var(--sub)">秘钥</span><code>${ME.key?esc(ME.key):(ME.keyUsed?'（已使用）':'（无）')}</code>
    ${ME.key?`<button class="mini" data-copy="${esc(ME.key)}">复制</button>`:''}</div>
-  <div class="uv"><span style="width:64px;color:var(--sub)">权限</span><code>${lv} · ${LV[lv]}</code></div>
+  <div class="uv"><span style="width:64px;color:var(--sub)">权限</span><code>${lv} · ${LV[lv]}${ME.isRoot?'（ROOT）':''}</code></div>
   <button class="btn" id="chpassBtn">🔒 修改密码</button>
   <button class="btn ghost" id="logoutBtn">退出登录</button></div>
   ${lv>=2?`<div class="card"><h2>🛠 管理</h2><button class="btn g" id="newUserBtn">⚡ 新建账号（用户名 / 密码 / 权限等级）</button><button class="btn ok" id="genKeyBtn">＋ 生成秘钥</button></div>`:''}
@@ -194,7 +194,7 @@ const FEATLIST=[
  ['login',0,'🔑','登录账号'],['reg',0,'🎉','秘钥注册'],['queue',0,'📋','查看排队列表'],
  ['take',1,'🎫','取号 / 放弃自己的号'],['chpass',1,'🔒','修改自己的密码'],
  ['toggle',2,'🔔','开启 / 关闭取号'],['call',2,'📣','叫下一个 / 消号 / 移出'],['clear',2,'🧹','清空队列'],
- ['accounts',2,'👥','查看普通用户和自己','查看比自己等级低的账号'],
+ ['accounts',2,'👥','查看普通用户和自己','只看得到自己'],
  ['genkey',2,'➕','生成秘钥'],['delkey',2,'🗑','删除未启用的秘钥'],
  ['reset',2,'🔄','给用户补发秘钥 / 重置密码'],
  ['role',3,'👑','提权 / 降权（普通 ⇄ 管理员）'],['all',3,'🌐','查看所有账号（含管理员）'],
@@ -299,24 +299,28 @@ function bind(){
 async function loadAdmin(){const el=$('#adArea');if(!el)return;try{el.innerHTML=await adminHTML();bind();}catch(e){el.innerHTML=`<div class="msg e">${esc(e.message)}</div>`;}}
 
 /* ===== 启动 ===== */
-async function refresh(){try{ST=await call('/api/status');}catch(e){ST={open:false,notice:'',queue:[],my:null};}}
+async function refresh(){try{const j=await call('/api/status');ST=Object.assign({},j,{__net:1});}catch(e){ST={open:false,notice:'',queue:[],my:null,__net:false};}}
 let netFail=0;
 function netTip(txt){let d=document.querySelector('#netTip');if(!txt){if(d)d.remove();return;}if(!d){d=document.createElement('div');d.id='netTip';d.className='msg w';d.style.cssText='position:fixed;left:14px;right:14px;top:calc(env(safe-area-inset-top) + 10px);z-index:99;margin:0';document.body.appendChild(d);}d.textContent=txt;}
 /* 先信任客户端：先用本地记住的身份显示；服务器结果不一致才纠正；网络失败不立即退出 */
+function saveMe(){try{ME?sessionStorage.setItem('me',JSON.stringify(ME)):sessionStorage.removeItem('me');}catch(e){}}
+function loadMe(){try{const v=sessionStorage.getItem('me');return v?JSON.parse(v):null;}catch(e){return null;}}
+function pillState(net){const p=$('#pill');if(!p)return;const sp=p.querySelector('span');p.className='pill '+(net==='fail'?'off':(ST.open?'on':'off'));sp.textContent=net==='fail'?'⚠ 连接失败，重试中':net==='ing'?'连接中…':ST.open?'正在取号':'暂停取号';}
 async function bootSilent(){const cache=loadMe();if(cache&&!ME)ME=cache;
- try{const j=await call('/api/status');netFail=0;netTip('');
+ try{pillState('ing');const j=await call('/api/status');netFail=0;netTip('');pillState('ok');ST=Object.assign({},ST,j,{__net:1});
   const srv=(j&&j.auth&&j.auth.user)?j.auth:null;
   if(!srv){if(ME){ME=null;saveMe();render();}return;}
-  const same=ME&&ME.user===srv.user&&ME.level===srv.level&&ME.disabled===srv.disabled&&(ME.authVersion||1)===(srv.authVersion||1);
+  const same=ME&&ME.user===srv.user&&ME.level===srv.level&&ME.isRoot===srv.isRoot&&ME.disabled===srv.disabled&&(ME.authVersion||1)===(srv.authVersion||1);
   if(!same){ME=srv;saveMe();render();}
- }catch(e){netFail++;if(netFail>=3&&ME){ME=null;saveMe();netTip('');render();}else netTip('网络不稳，先用本地状态显示（连续 3 次失败才退出登录）');}}
+ }catch(e){netFail++;pillState(netFail>=5?'fail':'ing');if(netFail>=5&&ME){ME=null;saveMe();netTip('');render();}else netTip('网络不稳，先用本地状态显示（连续 5 次失败才退出登录）');}}
 async function render(){
  setPill();const app=$('#app');
  if(!ME||ME.disabled){app.innerHTML=ME&&ME.disabled?`<div class="card"><div class="msg e">账号已被禁用，请联系管理员</div><button class="btn ghost" id="logoutBtn">退出登录</button></div>
   ${lv>=2?`<div class="card"><h2>🛠 管理</h2><button class="btn g" id="newUserBtn">⚡ 新建账号（用户名 / 密码 / 权限等级）</button><button class="btn ok" id="genKeyBtn">＋ 生成秘钥</button></div>`:''}`:viewAuth();
   if(ME&&ME.disabled){on('#logoutBtn',()=>call('/api/logout').then(()=>{ME=null;render();}));return;}
   bindAuth();renderBar();return;}
- if(tab==='feats'){app.innerHTML=viewFeats();renderBar();return;}
+ if(tab==='feats'&&ME.level>=2){app.innerHTML=viewFeats();loadAdmin();renderBar();return;}
+ if(tab==='all'){app.innerHTML=viewFeats();renderBar();return;}
  if(tab==='take')app.innerHTML=viewTake();
  else{app.innerHTML=viewMe();loadAdmin();}
  bind();renderBar();
@@ -325,7 +329,7 @@ function renderBar(){
  let o=$('#fbar');if(o)o.remove();
  if(!ME||ME.disabled)return;
  const b=document.createElement('div');b.className='fbar';b.id='fbar';
- b.innerHTML=[['take','🎫','取号'],['me','👤','我的'],['feats','🧩','功能']].map(([k,i,n])=>`<button class="fb ${tab===k?'a':''}" data-t="${k}"><i>${i}</i>${n}</button>`).join('');
+ b.innerHTML=(ME.isRoot?[['take','🎫','取号'],['me','👤','我的'],['feats','👥','管理'],['all','📖','功能']]:ME.level>=2?[['take','🎫','取号'],['me','👤','我的'],['feats','🛠','管理'],['all','📖','功能']]:[['take','🎫','取号'],['me','👤','我的'],['all','📖','功能']]).map(([k,i,n])=>`<button class="fb ${tab===k?'a':''}" data-t="${k}"><i>${i}</i>${n}</button>`).join('');
  b.onclick=e=>{const x=e.target.closest('[data-t]');if(!x)return;tab=x.dataset.t;render();};
  document.body.appendChild(b);
 }
