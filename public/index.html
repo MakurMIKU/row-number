@@ -72,10 +72,12 @@ input:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(91,140,255,.14)}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LV={0:'访客',1:'普通用户',2:'管理员',3:'ROOT'};
-let ME=null,ST={open:true,notice:'',queue:[],my:null},tab='take',auth='login',poller=null;
+const API='/.netlify/functions/api';
+let ME=null,ST={open:true,notice:'',queue:[],my:null},tab='take',auth='login';
 
-async function call(p,b){const r=await fetch(p,{method:b?'POST':'GET',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined});
- const j=await r.json().catch(()=>({err:'网络异常'}));if(!r.ok||j.err)throw new Error(j.err||'请求失败');return j;}
+async function call(p,b){const r=await fetch(API+p,{method:b?'POST':'GET',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined});
+ const ct=r.headers.get('content-type')||'';if(!ct.includes('json'))throw new Error('后端未连接（HTTP '+r.status+'）');
+ const j=await r.json().catch(()=>({err:'返回格式错误'}));if(!r.ok||j.err)throw new Error(j.err||'请求失败');return j;}
 function toast(m,t,ms){const d=document.createElement('div');d.className='msg '+(t||'s');
  d.style.cssText='position:fixed;left:14px;right:14px;top:calc(env(safe-area-inset-top) + 12px);z-index:99;margin:0;box-shadow:0 8px 30px rgba(0,0,0,.5)';
  d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),ms||2500);}
@@ -301,22 +303,19 @@ async function loadAdmin(){const el=$('#adArea');if(!el)return;try{el.innerHTML=
 async function refresh(){try{const j=await call('/api/status');ST=Object.assign({},j,{__net:1});}catch(e){ST={open:false,notice:'',queue:[],my:null,__net:false};}}
 let netFail=0;
 function netTip(txt){let d=document.querySelector('#netTip');if(!txt){if(d)d.remove();return;}if(!d){d=document.createElement('div');d.id='netTip';d.className='msg w';d.style.cssText='position:fixed;left:14px;right:14px;top:calc(env(safe-area-inset-top) + 10px);z-index:99;margin:0';document.body.appendChild(d);}d.textContent=txt;}
-/* 先信任客户端：先用本地记住的身份显示；服务器结果不一致才纠正；网络失败不立即退出 */
 function saveMe(){try{ME?sessionStorage.setItem('me',JSON.stringify(ME)):sessionStorage.removeItem('me');}catch(e){}}
 function loadMe(){try{const v=sessionStorage.getItem('me');return v?JSON.parse(v):null;}catch(e){return null;}}
-function pillState(net){const p=$('#pill');if(!p)return;const sp=p.querySelector('span');p.className='pill '+(net==='fail'?'off':(ST.open?'on':'off'));sp.textContent=net==='fail'?'⚠ 连接失败，重试中':net==='ing'?'连接中…':ST.open?'正在取号':'暂停取号';}
 async function bootSilent(){const cache=loadMe();if(cache&&!ME)ME=cache;
- try{pillState('ing');const j=await call('/api/status');netFail=0;netTip('');pillState('ok');ST=Object.assign({},ST,j,{__net:1});
+ try{const j=await call('/api/status');netFail=0;netTip('');ST=Object.assign({},ST,j,{__net:1});
   const srv=(j&&j.auth&&j.auth.user)?j.auth:null;
   if(!srv){if(ME){ME=null;saveMe();render();}return;}
   const same=ME&&ME.user===srv.user&&ME.level===srv.level&&ME.isRoot===srv.isRoot&&ME.disabled===srv.disabled&&(ME.authVersion||1)===(srv.authVersion||1);
   if(!same){ME=srv;saveMe();render();}
- }catch(e){netFail++;pillState(netFail>=5?'fail':'ing');if(netFail>=5&&ME){ME=null;saveMe();netTip('');render();}else netTip('网络不稳，先用本地状态显示（连续 5 次失败才退出登录）');}}
+ }catch(e){netFail++;if(netFail>=5&&ME){ME=null;saveMe();netTip('');render();}else netTip('网络不稳，先用本地状态显示（连续 5 次失败才退出登录）');}}
 async function render(){
- setPill();const app=$('#app');
- if(!ME||ME.disabled){app.innerHTML=ME&&ME.disabled?`<div class="card"><div class="msg e">账号已被禁用，请联系管理员</div><button class="btn ghost" id="logoutBtn">退出登录</button></div>
-  ${lv>=2?`<div class="card"><h2>🛠 管理</h2><button class="btn g" id="newUserBtn">⚡ 新建账号（用户名 / 密码 / 权限等级）</button><button class="btn ok" id="genKeyBtn">＋ 生成秘钥</button></div>`:''}`:viewAuth();
-  if(ME&&ME.disabled){on('#logoutBtn',()=>call('/api/logout').then(()=>{ME=null;render();}));return;}
+ const app=$('#app');
+ if(!ME||ME.disabled){app.innerHTML=ME&&ME.disabled?`<div class="card"><div class="msg e">账号已被禁用，请联系管理员</div><button class="btn ghost" id="logoutBtn">退出登录</button></div>`:viewAuth();
+  if(ME&&ME.disabled){on('#logoutBtn',()=>call('/api/logout').then(()=>{ME=null;render();}));renderBar();return;}
   bindAuth();renderBar();return;}
  if(tab==='feats'&&ME.level>=2){app.innerHTML=viewFeats();loadAdmin();renderBar();return;}
  if(tab==='all'){app.innerHTML=viewFeats();renderBar();return;}
@@ -333,7 +332,6 @@ function renderBar(){
  document.body.appendChild(b);
 }
 (async()=>{await bootSilent();await refresh();render();
- setInterval(async()=>{await bootSilent();await refresh();if(ME&&!ME.disabled&&!$('#mask')){if($('#mask'))return;
-    if(tab==='take')render();else if(tab==='me')loadAdmin();}},5000);
+ setInterval(async()=>{await bootSilent();await refresh();if(ME&&!ME.disabled&&!$('#mask')){if(tab==='take')render();else if(tab==='me')loadAdmin();}},5000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){(async()=>{await bootSilent();await refresh();render();})();}});})();
 </script></body></html>
