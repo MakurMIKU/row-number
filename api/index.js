@@ -3,7 +3,7 @@ const http=require('http'),crypto=require('crypto'),path=require('path'),fs=requ
 const ENV=process.env;
 const ROOT_USER=ENV.ROOT_USER||'root',ROOT_PASS=ENV.ROOT_PASS||'12345678';
 const MINUTES=60*24*30, /*会话30天，与登录Cookie一致*/TICKET_MIN=120,COOKIE='mkq_sess';
-const DB_FILE = ENV.DB_FILE || '/tmp/mkq-db.json';
+const DB_FILE=ENV.DB_FILE||path.join(__dirname,'..','.data','db.json');
 const VER='v3-20261202';
 
 /* ---------------- 存储：Redis 连接串(REDIS_URL) / Upstash REST / 本地文件 ---------------- */
@@ -55,7 +55,7 @@ async function write(d){if(redisCfg()){await redisSet(KEY,JSON.stringify(d));if(
 setInterval(()=>{if(diskDirty)save();},5000);
 
 const now=()=>Date.now(),newId=()=>crypto.randomBytes(9).toString('hex');
-function cookie(r){const o={};String(r.headers.cookie||'').split(';').forEach(p=>{const i=p.lastIndexOf('=');
+function cookie(r){const o={};String(r.headers.cookie||'').split(';').forEach(p=>{const i=p.lastIndexOf('=');if(i>0)o[p.slice(0,i).trim()]=decodeURIComponent(p.slice(i+1).trim().split('%2E').join('.'));});return o;}
 function send(res,c,d,h){const b=JSON.stringify(d);res.writeHead(c,Object.assign({'Content-Type':'application/json; charset=utf-8','Content-Length':Buffer.byteLength(b),'Cache-Control':'no-store'},h||{}));res.end(b);}
 function body(req){return new Promise(ok=>{let b='';req.on('data',c=>{b+=c;if(b.length>1e6)req.destroy();});req.on('end',()=>{try{ok(JSON.parse(b||'{}'))}catch(e){ok({})}});});}
 function valUser(u){return/^[A-Za-z0-9_]{3,20}$/.test(u);}
@@ -70,7 +70,7 @@ function signToken(u,av){const h=b64u(JSON.stringify({alg:'HS256',typ:'JWT'})),p
 /* 客户端只拿身份标识 + 版本号；等级永远由服务器算 */
 function sessUser(db,tok){if(!tok)return null;const s=db.sessions&&db.sessions[tok];if(!s)return null;if(s.exp<now()){delete db.sessions[tok];return null;}return s.user;}
 function u64u(s){return Buffer.from(String(s).replace(/-/g,'+').replace(/_/g,'/'),'base64');}
-function verifyToken(t){try{const[i,pl,sig]=String(t||'').split('.');if(!i||!pl||!sig)return null;const x=Buffer.from(b64u(crypto.createHmac('sha256',ENV.JWT_SECRET).update(i+'.'+pl).digest()));const y=Buffer.from(u64u(sig));if(x.length!==y.length||!crypto.timingSafeEqual(x,y))return null;const c=JSON.parse(u64u(pl).toString('utf8'));if(c.av!==authVer)return null;return c.u;}catch(e){return null;}}
+function verifyToken(t){try{const[i,pl,sig]=String(t||'').split('.');if(!i||!pl||!sig)return null;const x=crypto.createHmac('sha256',ENV.JWT_SECRET).update(i+'.'+pl).digest();const y=u64u(sig);if(x.length!==y.length||!crypto.timingSafeEqual(x,y))return null;const c=JSON.parse(u64u(pl).toString('utf8'));if(c.av!==authVer)return null;return c.u;}catch(e){return null;}}
 function me(db,req){const c=cookie(req)[COOKIE];authVer=db.authVersion||1;const u=JWT_OK()?verifyToken(c):sessUser(db,c);if(!u)return null;const a=find(db,u);if(!a)return null;if(a.disabled)return{level:0,disabled:true,user:u,isRoot:u===ROOT_USER};return a;}
 function start(db,user){const tok=newId();if(!db.sessions)db.sessions={};db.sessions[tok]={user,exp:now()+MINUTES*60000};return tok;}
 function loginCookie(tok,max){return COOKIE+'='+tok+'; HttpOnly; SameSite=Lax; Path=/; Max-Age='+max;}
