@@ -55,7 +55,7 @@ async function write(d){if(redisCfg()){await redisSet(KEY,JSON.stringify(d));if(
 setInterval(()=>{if(diskDirty)save();},5000);
 
 const now=()=>Date.now(),newId=()=>crypto.randomBytes(9).toString('hex');
-function cookie(r){const o={};String(r.headers.cookie||'').split(';').forEach(p=>{const i=p.indexOf('=');if(i>0)o[p.slice(0,i).trim()]=decodeURIComponent(p.slice(i+1).trim());});return o;}
+function cookie(r){const o={};String(r.headers.cookie||'').split(';').forEach(p=>{const i=p.lastIndexOf('=');
 function send(res,c,d,h){const b=JSON.stringify(d);res.writeHead(c,Object.assign({'Content-Type':'application/json; charset=utf-8','Content-Length':Buffer.byteLength(b),'Cache-Control':'no-store'},h||{}));res.end(b);}
 function body(req){return new Promise(ok=>{let b='';req.on('data',c=>{b+=c;if(b.length>1e6)req.destroy();});req.on('end',()=>{try{ok(JSON.parse(b||'{}'))}catch(e){ok({})}});});}
 function valUser(u){return/^[A-Za-z0-9_]{3,20}$/.test(u);}
