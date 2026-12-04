@@ -1,8 +1,0 @@
-{
-  "name": "row-number",
-  "version": "1.0.0",
-  "private": true,
-  "main": "api/index.js",
-  "scripts": { "start": "node api/index.js" },
-  "engines": { "node": ">=18" }
-}
