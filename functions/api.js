@@ -5,7 +5,7 @@ function toReq(ev){
   const headers={};
   for(const k of Object.keys(ev.headers||{}))headers[k.toLowerCase()]=String(ev.headers[k]);
   const raw=String(ev.rawUrl||ev.path||'/');
-  const url='/api'+raw.split('?')[0].replace(/^\/.netlify\/functions\/[^/]+/,'').replace(/^\/api/,'')+(raw.includes('?')?'?'+raw.split('?').slice(1).join('?'):'');
+  const url=raw.split('?')[0].replace(/^\/.netlify\/functions\/api(\/api)?(\/|$)/,'/api$2')+(raw.includes('?')?'?'+raw.split('?').slice(1).join('?'):'');
   const body=ev.body==null?'':(ev.isBase64Encoded?Buffer.from(ev.body,'base64').toString('utf8'):ev.body);
   return{method:ev.httpMethod||'GET',url,headers,socket:{remoteAddress:(headers['x-forwarded-for']||'').split(',')[0].trim()||'netlify'},
     on(e,f){if(e==='data')f(body);if(e==='end')setImmediate(f);},destroy(){}};
