@@ -1,3 +1,12 @@
 [build]
-  publish = "public"
   command = ""
+  publish = "public"
+
+[functions]
+  directory = "api"
+
+[[redirects]]
+  from = "/api/*"
+  to = "/functions/api/*"
+  status = 200
+  force = true
