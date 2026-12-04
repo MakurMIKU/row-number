@@ -8,7 +8,7 @@
 # 所有 /api/* 请求交给函数处理
 [[redirects]]
   from = "/api/*"
-  to = "/.netlify/functions/api/*"
+  to = "/.netlify/functions/api/api/*"
   status = 200
   force = true
 
