@@ -74,7 +74,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const LV={0:'访客',1:'普通用户',2:'管理员',3:'ROOT'};
 let ME=null,ST={open:true,notice:'',queue:[],my:null},tab='take',auth='login',poller=null;
 
-async function call(p,b){const r=await fetch(p),{method:b?'POST':'GET',headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined});
+async function call(p,b){const r=await fetch(p,{method:b?'POST':'GET',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined});
  const j=await r.json().catch(()=>({err:'网络异常'}));if(!r.ok||j.err)throw new Error(j.err||'请求失败');return j;}
 function toast(m,t,ms){const d=document.createElement('div');d.className='msg '+(t||'s');
  d.style.cssText='position:fixed;left:14px;right:14px;top:calc(env(safe-area-inset-top) + 12px);z-index:99;margin:0;box-shadow:0 8px 30px rgba(0,0,0,.5)';
@@ -106,8 +106,7 @@ function bindAuth(){
  const go=async b=>{const user=$('#user').value.trim(),pass=$('#pass').value;
   if(auth==='reg'){const key=$('#key').value.trim();if(!key||!user||!pass)return toast('请完整填写','e');}
   else if(!user||!pass)return toast('请填写用户名和密码','e');
-  b.disabled=true;b.innerHTML='<span class="spin"></span>';
-  try{const j=await call(auth==='reg'?'/api/register':'/api/login',{user,pass,key:$('#key')?$('#key').value.trim():undefined});
+  b.disabled=true;b.innerHTML='<span class="spin"></span>';try{const j=await call(auth==='reg'?'/api/register':'/api/login',{user,pass,key:$('#key')?$('#key').value.trim():undefined});
    ME=j.auth||null;saveMe();netFail=0;netTip('');tab='take';ST=Object.assign({},ST,{auth:ME});render();await bootSilent();}catch(e){toast(e.message,'e');b.disabled=false;b.textContent=auth==='reg'?'注册并进入':'登录';}};
  $('#authBtn').onclick=e=>go(e.target);
  $('#pass').onkeydown=e=>{if(e.key==='Enter')go($('#authBtn'));};
