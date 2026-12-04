@@ -3,11 +3,11 @@ const http=require('http'),crypto=require('crypto'),path=require('path'),fs=requ
 const ENV=process.env;
 const ROOT_USER=ENV.ROOT_USER||'root',ROOT_PASS=ENV.ROOT_PASS||'12345678';
 const MINUTES=60*24*30, /*会话30天，与登录Cookie一致*/TICKET_MIN=120,COOKIE='mkq_sess';
-const DB_FILE=ENV.DB_FILE||path.join(__dirname,'..','.data','db.json');
+const DB_FILE = ENV.DB_FILE || '/tmp/mkq-db.json';
 const VER='v3-20261202';
 
 /* ---------------- 存储：Redis 连接串(REDIS_URL) / Upstash REST / 本地文件 ---------------- */
-let kv=null,failed=false,why='';
+let kv=null,failed=false,why='',dbOpen=true;
 
 /* Redis：优先用 REST 地址（Vercel 集成的 Redis 同时提供 REST 地址）；只填 rediss:// 连接串时走 TLS */
 let rc=null;
@@ -45,11 +45,11 @@ function load(){if(mem)return mem;try{mem=Object.assign({},DEF,JSON.parse(fs.rea
 function save(){try{fs.mkdirSync(path.dirname(DB_FILE),{recursive:true});fs.writeFileSync(DB_FILE,JSON.stringify(mem));diskDirty=false;}catch(e){}}
 const DEF={accounts:{},tickets:{},seq:0,keys:{},open:true,notice:'',authVersion:1};
 function norm(d){d=Object.assign({},DEF,d||{});if(!d.keys)d.keys={};if(!d.authVersion)d.authVersion=1;return d;}
-async function read(){if(redisCfg()){try{const s=await redisGet(KEY);if(!failed){failed=false;why='';}return s?norm(JSON.parse(s)):norm(JSON.parse(JSON.stringify(DEF)));}catch(e){failed=true;why=String(e.message||e);throw new Error('数据库读取失败：'+why);}}
+async function read(){if(redisCfg()){try{const s=await redisGet(KEY);if(!failed){failed=false;why='';}return s?norm(JSON.parse(s)):norm(JSON.parse(JSON.stringify(DEF)));}catch(e){failed=true;why=String(e.message||e);console.error('[ERR] 数据库读取失败，本次沿用服务器上次的可用数据：'+why);if(mem)return mem;const empty=norm(JSON.parse(JSON.stringify(DEF)));empty.open=dbOpen;return empty;}}
  return load();}
 
 async function redisGet(k){return redisCmd('GET',k);}
-async function write(d){if(redisCfg()){await redisSet(KEY,JSON.stringify(d));return;}
+async function write(d){if(redisCfg()){await redisSet(KEY,JSON.stringify(d));if(failed)throw new Error('数据库写入失败：'+why);return;}
  const c=redisCfg();if(c){const r=await fetch(c.s+encodeURIComponent(KEY),{method:'POST',headers:Object.assign({'Content-Type':'application/json'},c.h),body:JSON.stringify({value:JSON.stringify(d)})});if(!r.ok)throw new Error('数据库写入失败 HTTP '+r.status);return;}
  mem=d;diskDirty=true;save();}
 setInterval(()=>{if(diskDirty)save();},5000);
@@ -63,17 +63,15 @@ function valPass(p){return typeof p==='string'&&p.length>=6&&p.length<=64;}
 const ROOT={user:null,pass:null,level:3,name:'ROOT',createdAt:0,lastLoginAt:0,disabled:false,key:null,isRoot:true};
 function rootAcc(){return Object.assign({},ROOT,{user:ROOT_USER,pass:ROOT_PASS});}
 function find(db,name){if(name===ROOT_USER)return rootAcc();return db.accounts[name]||null;}
-/* 客户端只拿身份标识 + 版本号；等级永远由服务器算 */
-function b64u(b){return Buffer.from(b).toString('base64').replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
-function u64u(s){s=String(s).replace(/-/g,'+').replace(/_/g,'/');return Buffer.from(s+'==='.slice(0,(4-s.length%4)%4),'base64').toString('utf8');}
-let authVer=1;
 const JWT_OK=()=>!!ENV.JWT_SECRET;
-function signToken(u){const h=b64u(JSON.stringify({alg:'HS256',typ:'JWT'})),pl=b64u(JSON.stringify({u,av:authVer}));const d=h+'.'+pl;return d+'.'+b64u(crypto.createHmac('sha256',ENV.JWT_SECRET).update(d).digest());}
-function verifyToken(t){try{const[i,pl,sig]=String(t||'').split('.');if(!i||!pl||!sig)return null;const x=Buffer.from(b64u(crypto.createHmac('sha256',ENV.JWT_SECRET).update(i+'.'+pl).digest()));const y=Buffer.from(u64u(sig));if(x.length!==y.length||!crypto.timingSafeEqual(x,y))return null;const c=JSON.parse(u64u(pl));if(c.av!==authVer)return null;return c.u;}catch(e){return null;}}
-function me(db,req){try{
- const c=cookie(req);const u=JWT_OK()?verifyToken(c[COOKIE]):sessUser(db,c[COOKIE]);
- const a=u?find(db,u):null;if(!a)return null;if(a.disabled)return{level:0,disabled:true,user:u,isRoot:u===ROOT_USER};return a;
-}catch(e){dbg('me-throw',String(e&&e.message||e));return null;}}
+let authVer=1;const authVerOf=()=>authVer;
+function b64u(b){const buf=Buffer.isBuffer(b)?b:Buffer.from(String(b),'utf8');return buf.toString('base64').replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+function signToken(u,av){const h=b64u(JSON.stringify({alg:'HS256',typ:'JWT'})),pl=b64u(JSON.stringify({u,av:av||authVerOf()}));const d=h+'.'+pl;return d+'.'+b64u(crypto.createHmac('sha256',ENV.JWT_SECRET).update(d).digest());}
+/* 客户端只拿身份标识 + 版本号；等级永远由服务器算 */
+function sessUser(db,tok){if(!tok)return null;const s=db.sessions&&db.sessions[tok];if(!s)return null;if(s.exp<now()){delete db.sessions[tok];return null;}return s.user;}
+function u64u(s){return Buffer.from(String(s).replace(/-/g,'+').replace(/_/g,'/'),'base64');}
+function verifyToken(t){try{const[i,pl,sig]=String(t||'').split('.');if(!i||!pl||!sig)return null;const x=Buffer.from(b64u(crypto.createHmac('sha256',ENV.JWT_SECRET).update(i+'.'+pl).digest()));const y=Buffer.from(u64u(sig));if(x.length!==y.length||!crypto.timingSafeEqual(x,y))return null;const c=JSON.parse(u64u(pl).toString('utf8'));if(c.av!==authVer)return null;return c.u;}catch(e){return null;}}
+function me(db,req){const c=cookie(req)[COOKIE];authVer=db.authVersion||1;const u=JWT_OK()?verifyToken(c):sessUser(db,c);if(!u)return null;const a=find(db,u);if(!a)return null;if(a.disabled)return{level:0,disabled:true,user:u,isRoot:u===ROOT_USER};return a;}
 function start(db,user){const tok=newId();if(!db.sessions)db.sessions={};db.sessions[tok]={user,exp:now()+MINUTES*60000};return tok;}
 function loginCookie(tok,max){return COOKIE+'='+tok+'; HttpOnly; SameSite=Lax; Path=/; Max-Age='+max;}
 function bump(db){db.authVersion=(db.authVersion||0)+1;/*不清空所有人会话；被改动的账号因版本变化自动失效*/}
@@ -87,10 +85,10 @@ function genKey(){return 'PP-'+crypto.randomBytes(4).toString('hex').toUpperCase
 function identity(db,a){if(!a)return{user:null,level:LV.VISITOR,disabled:false,isRoot:false,authVersion:db.authVersion||1};return{user:a.user,name:a.name||null,level:a.isRoot?LV.ROOT:a.level,disabled:!!a.disabled,isRoot:!!a.isRoot,authVersion:db.authVersion||1};}
 
 const R={};
-const need=async(req,res,min)=>{const db=await read();authVer=db.authVersion||1;const a=me(db,req);if(!a){send(res,401,{err:'请先登录',auth:identity(db,null)});return null;}if(a.disabled){send(res,403,{err:'账号已禁用',auth:identity(db,a)});return null;}if(min&&a.level<min){send(res,403,{err:'无权限',auth:identity(db,a)});return null;}return{db,a};};
+const need=async(req,res,min)=>{const db=await read();const a=me(db,req);if(!a){send(res,401,{err:'请先登录',auth:identity(db,null)});return null;}if(a.disabled){send(res,403,{err:'账号已禁用',auth:identity(db,a)});return null;}if(min&&a.level<min){send(res,403,{err:'无权限',auth:identity(db,a)});return null;}return{db,a};};
 
-R['GET /api/status']=async(req,res)=>{const db=await read();authVer=db.authVersion||1;const a=me(db,req);const q=qList(db);
- send(res,200,{ok:true,ver:VER,storage:redisCfg()?(redisCfg().rest?'kv-rest':'redis'):'file',dbError:why||null,open:db.open,notice:db.notice,auth:identity(db,a),
+R['GET /api/status']=async(req,res)=>{const db=await read();const a=me(db,req);const q=qList(db);
+ dbOpen=db.open;send(res,200,{ok:true,ver:VER,storage:redisCfg()?(redisCfg().rest?'kv-rest':'redis'):'file',dbError:why||null,open:db.open,notice:db.notice,auth:identity(db,a),
  queue:q.map(t=>Object.assign({},t,{mine:a&&!a.disabled&&a.level>=LV.USER&&t.user===a.user})),
  my:a&&a.level>=LV.USER&&!a.disabled?q.find(t=>t.user===a.user)||null:null});};
 
@@ -98,9 +96,9 @@ R['POST /api/login']=async(req,res)=>{const b=await body(req);const db=await rea
  const a=find(db,String(b.user||b.username||'').trim());
  if(!a||a.pass!==String(b.pass||b.password||''))return send(res,401,{err:'账号或密码错误'});
  if(a.disabled)return send(res,403,{err:'账号已禁用'});
- const tok=start(db,a.user);
+ const tok=JWT_OK()?signToken(a.user,db.authVersion):start(db,a.user);
  if(!a.isRoot){db.accounts[a.user].key&&(db.accounts[a.user].key.used=true);db.accounts[a.user].lastLoginAt=now();}
- await write(db);
+ if(!JWT_OK())await write(db);
  send(res,200,{ok:true,auth:identity(db,a)},{'Set-Cookie':loginCookie(tok,60*24*30)});};
 
 R['POST /api/logout']=async(req,res)=>{const db=await read();const tok=cookie(req)[COOKIE];if(tok&&db.sessions)delete db.sessions[tok];
@@ -114,7 +112,7 @@ R['POST /api/chpass']=async(req,res)=>{const {db,a,e}=await need(req,res,LV.USER
  if(a.pass!==old)return send(res,400,{err:'旧密码错误'});
  if(!valPass(np))return send(res,400,{err:'新密码至少 6 位'});
  db.accounts[a.user].pass=np;bump(db);await write(db);
- const tok=start(db,a.user);bump(db);await write(db);
+ const tok=JWT_OK()?signToken(a.user,db.authVersion):start(db,a.user);if(!JWT_OK()){bump(db);await write(db);}
  send(res,200,{ok:true,auth:identity(db,a)},{'Set-Cookie':loginCookie(tok,MINUTES*60)});};
 
 R['GET /api/admin/users']=async(req,res)=>{const {db,a,e}=await need(req,res,LV.USER);if(e)return e;
@@ -230,28 +228,15 @@ R['POST /api/register']=async(req,res)=>{const db=await read();const b=await bod
  if(!key||key.used){const acc=Object.values(db.accounts).find(x=>x.key&&x.key.code.toUpperCase()===k);if(acc)return send(res,400,{err:'该秘钥已被 '+acc.user+' 使用'});return send(res,400,{err:'秘钥无效'});}
  key.used=true;key.usedBy=u;
  db.accounts[u]={user:u,pass:p,level:1,name:null,createdAt:now(),lastLoginAt:now(),disabled:false,key:{code:key.code,used:true}};
- const tok=JWT_OK()?signToken(u):start(db,u);if(!JWT_OK())await write(db);
+ const tok=start(db,u);await write(db);
  send(res,200,{ok:true,auth:identity(db,db.accounts[u])},{'Set-Cookie':loginCookie(tok,60*24*30)});};
 
 function match(m,u){for(const k of Object.keys(R)){const[x,t]=k.split(' ');if(x!==m)continue;const ps=[];
  const re=new RegExp('^'+t.replace(/:([A-Za-z0-9_]+)/g,(_,n)=>{ps.push(n);return'([^/]+)'})+'$');const mt=u.split('?')[0].match(re);
  if(mt){const o={};ps.forEach((n,i)=>o[n]=decodeURIComponent(mt[i+1]));return{h:R[k],p:o};}}return null;}
-const dbgLog=[];const DT0=Date.now();
-function dbg(m,o){dbgLog.push({t:Date.now()-DT0,m,...(o||{})});console.log('[DBG]',m,o?JSON.stringify(o):'');}
-async function dbgRun(){
-  dbg('boot',{pid:process.pid,ver:VER,node:process.version,REDIS_URL:!!ENV.REDIS_URL,KV_URL:ENV.KV_REST_API_URL||null,KV_TOKEN:ENV.KV_REST_API_TOKEN?String(ENV.KV_REST_API_TOKEN).slice(0,4)+'…':null,UP_URL:ENV.UPSTASH_REDIS_REST_URL||null});
-  try{dbg('cfg',{mode:redisCfg()?(redisCfg().rest?'rest':'tls'):'none',host:redisCfg()&&redisCfg().host,port:redisCfg()&&redisCfg().port});}catch(e){dbg('cfg-err',String(e&&e.message||e));}
-  try{const v=await redisGet('__dbg');dbg('redisGet-ok',{v:v===null?'null':String(v).slice(0,50)});}catch(e){dbg('redisGet-fail',String(e&&e.message||e));}
-  try{const d=await read();dbg('read-ok',{accounts:Object.keys(d.accounts||{}).length,sessions:Object.keys(d.sessions||{}).length});}catch(e){dbg('read-fail',String(e&&e.message||e));}
-  try{const b=body;dbg('bodyType',typeof b);}catch(e){}
-  return dbgLog;
-}
-async function handle(req,res){if((req.url||'').startsWith('/api/__dbg')){const log=await dbgRun();dbgLog.length=0;return send(res,200,{ok:true,log});}
- const r=match(req.method,req.url||'/');
- if((req.url||'').startsWith('/api/__boom')){const x=Object.create(null);x.read=()=>{};return x.read(db);}
-if(!r)return send(res,404,{err:'接口不存在'});
- dbg('req',{m:req.method,u:req.url,hasCookie:!!cookie(req).headers});
- try{await r.h(req,res,{params:r.p});}catch(e){const msg=String(e&&e.message||e);try{dbg('handler-throw',msg);}catch(_){}console.error('[ERR]',req.method,req.url,msg);send(res,500,{err:'服务器错误',msg:msg,detail:why||undefined,ver:VER});}}
+async function handle(req,res){const r=match(req.method,req.url||'/');
+ if(!r)return send(res,404,{err:'接口不存在'});
+ try{await r.h(req,res,{params:r.p});}catch(e){const msg=String(e&&e.message||e);console.error('[ERR]',req.method,req.url,msg);send(res,500,{err:'服务器错误',msg:msg,detail:why||undefined,ver:VER});}}
 module.exports=(req,res)=>handle(req,res);
 if(require.main===module){http.createServer((req,res)=>{if((req.url||'').startsWith('/api/'))return handle(req,res);
  try{res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(fs.readFileSync(path.join(__dirname,'..','public','index.html')));}catch(e){res.writeHead(404);res.end('no index');}}).listen(Number(ENV.PORT)||3000,()=>console.log('up',VER));}
