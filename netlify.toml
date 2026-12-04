@@ -3,10 +3,10 @@
   publish = "public"
 
 [functions]
-  directory = "api"
+  directory = "api.js"
 
 [[redirects]]
   from = "/api/*"
-  to = "/functions/api/*"
+  to = "/functions/api.js/*"
   status = 200
   force = true
