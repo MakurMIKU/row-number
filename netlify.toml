@@ -1,0 +1,19 @@
+[build]
+  publish = "public"
+  command = ""
+
+[functions]
+  directory = "netlify/functions"
+
+# 所有 /api/* 请求交给函数处理
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/*"
+  status = 200
+  force = true
+
+# 其余请求返回前端页面
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
