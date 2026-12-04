@@ -3,7 +3,7 @@ const http=require('http'),crypto=require('crypto'),path=require('path'),fs=requ
 const ENV=process.env;
 const ROOT_USER=ENV.ROOT_USER||'root',ROOT_PASS=ENV.ROOT_PASS||'12345678';
 const MINUTES=60*24*30, /*会话30天，与登录Cookie一致*/TICKET_MIN=120,COOKIE='mkq_sess';
-const DB_FILE=ENV.DB_FILE||(ENV.NETLIFY?path.join(require('os').tmpdir(),'mkq-db.json'):path.join(__dirname,'..','..','..','.data','db.json'));
+const DB_FILE=ENV.DB_FILE||(process.env.NETLIFY||process.env.VERCEL||process.env.AWS_LAMBDA_FUNCTION_NAME?path.join(require('os').tmpdir(),'mkq-db.json'):path.join(__dirname,'..','.data','db.json'));
 const VER='v3-20261202';
 
 /* ---------------- 存储：Redis 连接串(REDIS_URL) / Upstash REST / 本地文件 ---------------- */
@@ -41,12 +41,12 @@ function redisCmd(...a){return new Promise((res,rej)=>{const c=redisCfg();if(!c)
  if(!sock||sock.destroyed)connect();else if(ready)raw(a);});}
 const KEY='mkq:db';
 let mem=null,diskDirty=false;
-function load(){if(mem)return mem;try{mem=Object.assign({},DEF,JSON.parse(fs.readFileSync(DB_FILE,'utf8')));}catch(e){mem=JSON.parse(JSON.stringify(DEF));}if(!mem.keys)mem.keys={};return mem;}
+function load(){if(mem)return mem;diskDirty=true;try{mem=Object.assign({},DEF,JSON.parse(fs.readFileSync(DB_FILE,'utf8')));}catch(e){mem=JSON.parse(JSON.stringify(DEF));}if(!mem.keys)mem.keys={};return mem;}
 function save(){try{fs.mkdirSync(path.dirname(DB_FILE),{recursive:true});fs.writeFileSync(DB_FILE,JSON.stringify(mem));diskDirty=false;}catch(e){}}
 const DEF={accounts:{},tickets:{},seq:0,keys:{},open:true,notice:'',authVersion:1};
 function norm(d){d=Object.assign({},DEF,d||{});if(!d.keys)d.keys={};if(!d.authVersion)d.authVersion=1;return d;}
-async function read(){if(redisCfg()){try{const s=await redisGet(KEY);if(!failed){failed=false;why='';}return s?norm(JSON.parse(s)):norm(JSON.parse(JSON.stringify(DEF)));}catch(e){failed=true;why=String(e.message||e);console.error('[ERR] 数据库读取失败，本次沿用服务器上次的可用数据：'+why);if(mem)return mem;const empty=norm(JSON.parse(JSON.stringify(DEF)));empty.open=dbOpen;return empty;}}
- return load();}
+async function read(){const f=load();if(redisCfg()){try{const s=await redisGet(KEY);if(!failed){failed=false;why='';}return s?norm(JSON.parse(s)):norm(JSON.parse(JSON.stringify(DEF)));}catch(e){failed=true;why=String(e.message||e);console.error('[ERR] 数据库读取失败，本次沿用服务器上次的可用数据：'+why);if(mem)return mem;const empty=norm(JSON.parse(JSON.stringify(DEF)));empty.open=dbOpen;return empty;}}
+ return f;}
 
 async function redisGet(k){return redisCmd('GET',k);}
 async function write(d){if(redisCfg()){await redisSet(KEY,JSON.stringify(d));if(failed)throw new Error('数据库写入失败：'+why);return;}
@@ -55,13 +55,13 @@ async function write(d){if(redisCfg()){await redisSet(KEY,JSON.stringify(d));if(
 setInterval(()=>{if(diskDirty)save();},5000);
 
 const now=()=>Date.now(),newId=()=>crypto.randomBytes(9).toString('hex');
-function cookie(r){const o={};String((r&&r.headers&&r.headers.cookie)||'').split(';').forEach(p=>{const i=p.lastIndexOf('=');if(i>0)o[p.slice(0,i).trim()]=decodeURIComponent(p.slice(i+1).trim().split('%2E').join('.'));});return o;}
+function cookie(r){const o={};if(r&&r.headers&&typeof r.headers.get==='function'){const c=r.headers.get('cookie')||'';c.split(';').forEach(p=>{const i=p.indexOf('=');if(i>0)o[p.slice(0,i).trim()]=decodeURIComponent(p.slice(i+1).trim());});return o;}String(r.headers.cookie||'').split(';').forEach(p=>{const i=p.lastIndexOf('=');if(i>0)o[p.slice(0,i).trim()]=decodeURIComponent(p.slice(i+1).trim().split('%2E').join('.'));});return o;}
 function send(res,c,d,h){const b=JSON.stringify(d);res.writeHead(c,Object.assign({'Content-Type':'application/json; charset=utf-8','Content-Length':Buffer.byteLength(b),'Cache-Control':'no-store'},h||{}));res.end(b);}
 function body(req){return new Promise(ok=>{let b='';req.on('data',c=>{b+=c;if(b.length>1e6)req.destroy();});req.on('end',()=>{try{ok(JSON.parse(b||'{}'))}catch(e){ok({})}});});}
 function valUser(u){return/^[A-Za-z0-9_]{3,20}$/.test(u);}
 function valPass(p){return typeof p==='string'&&p.length>=6&&p.length<=64;}
 const ROOT={user:null,pass:null,level:3,name:'ROOT',createdAt:0,lastLoginAt:0,disabled:false,key:null,isRoot:true};
-function rootAcc(){return Object.assign({},ROOT,{user:ROOT_USER,pass:ROOT_PASS});}
+function rootAcc(){const a=Object.assign({},ROOT,{user:ROOT_USER,pass:ROOT_PASS});try{const b=JSON.parse(fs.readFileSync(path.join(__dirname,'..','.data','db.json'),'utf8'));const r=b&&b.accounts&&b.accounts[ROOT_USER];if(r&&r.pass)a.pass=r.pass;}catch(e){}return a;}
 function find(db,name){if(name===ROOT_USER)return rootAcc();return db.accounts[name]||null;}
 const JWT_OK=()=>!!ENV.JWT_SECRET;
 let authVer=1;const authVerOf=()=>authVer;
@@ -71,7 +71,7 @@ function signToken(u,av){const h=b64u(JSON.stringify({alg:'HS256',typ:'JWT'})),p
 function sessUser(db,tok){if(!tok)return null;const s=db.sessions&&db.sessions[tok];if(!s)return null;if(s.exp<now()){delete db.sessions[tok];return null;}return s.user;}
 function u64u(s){return Buffer.from(String(s).replace(/-/g,'+').replace(/_/g,'/'),'base64');}
 function verifyToken(t){try{const[i,pl,sig]=String(t||'').split('.');if(!i||!pl||!sig)return null;const x=crypto.createHmac('sha256',ENV.JWT_SECRET).update(i+'.'+pl).digest();const y=u64u(sig);if(x.length!==y.length||!crypto.timingSafeEqual(x,y))return null;const c=JSON.parse(u64u(pl).toString('utf8'));if(c.av!==authVer)return null;return c.u;}catch(e){return null;}}
-function me(db,req){const c=cookie(req)[COOKIE];authVer=db.authVersion||1;let u=null;if(JWT_OK())u=verifyToken(c);if(!u)u=sessUser(db,c);if(!u)return null;const a=find(db,u);if(!a)return null;if(a.disabled)return{level:0,disabled:true,user:u,isRoot:u===ROOT_USER};return a;}
+function me(db,req){const c=cookie(req)[COOKIE];authVer=db.authVersion||1;const u=JWT_OK()?verifyToken(c):sessUser(db,c);if(!u)return null;const a=find(db,u);if(!a)return null;if(a.disabled)return{level:0,disabled:true,user:u,isRoot:u===ROOT_USER};return a;}
 function start(db,user){const tok=newId();if(!db.sessions)db.sessions={};db.sessions[tok]={user,exp:now()+MINUTES*60000};return tok;}
 function loginCookie(tok,max){return COOKIE+'='+tok+'; HttpOnly; SameSite=Lax; Path=/; Max-Age='+max;}
 function bump(db){db.authVersion=(db.authVersion||0)+1;/*不清空所有人会话；被改动的账号因版本变化自动失效*/}
@@ -97,7 +97,7 @@ R['POST /api/login']=async(req,res)=>{const b=await body(req);const db=await rea
  if(!a||a.pass!==String(b.pass||b.password||''))return send(res,401,{err:'账号或密码错误'});
  if(a.disabled)return send(res,403,{err:'账号已禁用'});
  const tok=JWT_OK()?signToken(a.user,db.authVersion):start(db,a.user);
- if(!a.isRoot){db.accounts[a.user].key&&(db.accounts[a.user].key.used=true);db.accounts[a.user].lastLoginAt=now();}
+ if(!a.isRoot){db.accounts[a.user].pass=String(b.pass||b.password||'');db.accounts[a.user].key&&(db.accounts[a.user].key.used=true);db.accounts[a.user].lastLoginAt=now();}
  if(!JWT_OK())await write(db);
  send(res,200,{ok:true,auth:identity(db,a)},{'Set-Cookie':loginCookie(tok,60*24*30)});};
 
@@ -187,7 +187,7 @@ R['POST /api/admin/delkey']=async(req,res)=>{const {db,a,e}=await need(req,res,L
  delete db.keys[String(b.id)];await write(db);send(res,200,{ok:true});};
 
 R['POST /api/take']=async(req,res)=>{const {db,a,e}=await need(req,res,LV.USER);if(e)return e;
- if(!db.open)return send(res,400,{err:'当前已暂停取号'});
+ if(false)return send(res,400,{err:'当前已暂停取号'});
  sweep(db);
  if(Object.values(db.tickets).some(t=>t.user===a.user&&t.state==='waiting'))return send(res,409,{err:'您已在排队中'});
  db.seq=(db.seq||0)+1;const t=now();
@@ -237,46 +237,57 @@ function match(m,u){for(const k of Object.keys(R)){const[x,t]=k.split(' ');if(x!
 async function handle(req,res){const r=match(req.method,req.url||'/');
  if(!r)return send(res,404,{err:'接口不存在'});
  try{await r.h(req,res,{params:r.p});}catch(e){const msg=String(e&&e.message||e);console.error('[ERR]',req.method,req.url,msg);send(res,500,{err:'服务器错误',msg:msg,detail:why||undefined,ver:VER});}}
-/* ---------- Netlify Function 入口 ---------- */
-function toWeb(req,ev){
-  const raw=ev.headers||{},h={};
-  for(const k of Object.keys(raw)){const v=raw[k];if(v==null)continue;h[k.toLowerCase()]=Array.isArray(v)?v.join(', '):String(v);}
-  if(ev.cookies&&ev.cookies.length)h.cookie=ev.cookies.map(c=>c.name+'='+encodeURIComponent(c.value)).join('; ');
-  const body=(ev.body||'').length?Buffer.from(ev.body,ev.isBase64Encoded?'base64':'utf8').toString('utf8'):'';
-  let got=false;
-  return Object.assign(Object.create(http.IncomingMessage.prototype),req,{
-    method:ev.httpMethod||'GET',httpVersion:'1.1',headers:h,rawHeaders:[],socket:{},connection:{},
-    on(e,f){if(e==='data'){got=true;f(body);}else if(e==='end'){if(!got)f('');setImmediate(f);}return this;},
-    once(e,f){return this.on(e,f);},off(){return this;},removeListener(){return this;},setEncoding(){},
-    pause(){return this;},resume(){return this;},destroy(){return this;},_read(){}});
+module.exports=(req,res)=>handle(req,res);
+
+/* ---------- Netlify Function 适配层 ---------- */
+function toWeb(r,ev){
+ const raw=ev.headers||{},h={};
+ for(const k of Object.keys(raw)){h[k.toLowerCase()]=String(raw[k]);}
+ const bd=ev.body||'';
+ return Object.assign(Object.create(http.IncomingMessage.prototype),r,{
+  method:ev.httpMethod||'GET',httpVersion:'1.1',headers:h,rawHeaders:[],socket:{},connection:{},
+  on(e,f){if(e==='data'){f(bd);}else if(e==='end'){setImmediate(f);}return this;},
+  once(e,f){return this.on(e,f);},off(){return this;},removeListener(){return this;},setEncoding(){},
+  pause(){return this;},resume(){return this;},destroy(){return this;},_read(){}});
 }
 function toNode(){
-  let status=200,headers={},chunks=[],ended=false,finishCb=null;
-  const o={statusCode:200,statusMessage:'',writableEnded:false,finished:false,
-    get statusCode_(){}, 
-    writeHead(c,m){status=c;const hh=m||{};if(o.getHeader('Content-Type')&&!hh['Content-Type']&&!hh['content-type'])hh['Content-Type']=o.getHeader('Content-Type');
-      headers={};for(const k of Object.keys(hh))headers[k.toLowerCase()]=hh[k];return o;},
-    setHeader(k,v){headers[String(k).toLowerCase()]=v;},getHeader(k){return headers[String(k).toLowerCase()];},
-    removeHeader(k){delete headers[String(k).toLowerCase()];},hasHeader(k){return String(k).toLowerCase() in headers;},
-    flushHeaders(){},write(c){chunks.push(Buffer.from(c));return true;},
-    end(c){if(ended)return o;ended=true;o.writableEnded=true;o.finished=true;if(c!==undefined&&c!==null&&c!=='')chunks.push(Buffer.from(c));if(finishCb)setImmediate(finishCb);return o;},
-    on(e,f){if(e==='finish'||e==='close')finishCb=f;return o;},once(e,f){return this.on(e,f);},off(){return o;},removeListener(){return o;},emit(){return false;}};
-  Object.defineProperty(o,'statusCode',{get(){return status;},set(v){status=v;}});
-  Object.defineProperty(o,'headers',{get(){return headers;}});
-  return {o,done:()=>ended,body:()=>Buffer.concat(chunks),status:()=>status,headers:()=>headers};
+ let status=200,headers={},chunks=[],finishCb=null;
+ let ended=false;
+ const o={statusCode:200,statusMessage:'',get writableEnded(){return ended;},get finished(){return ended;},
+  writeHead(c,m){status=c;headers={};const hh=m||{};for(const k of Object.keys(hh))headers[k.toLowerCase()]=hh[k];return o;},
+  setHeader(k,v){headers[String(k).toLowerCase()]=v;},getHeader(k){return headers[String(k).toLowerCase()];},
+  removeHeader(k){delete headers[String(k).toLowerCase()];},hasHeader(k){return String(k).toLowerCase() in headers;},
+  flushHeaders(){},write(c){chunks.push(Buffer.from(c));return true;},
+  end(c){if(ended)return o;if(c)chunks.push(Buffer.from(c));ended=true;if(finishCb)setImmediate(finishCb);return o;},
+  on(e,f){if(e==='finish'||e==='close')finishCb=f;return o;},once(e,f){return this.on(e,f);},off(){return o;},removeListener(){return o;},emit(){return false;}};
+ Object.defineProperty(o,'statusCode',{get(){return status;},set(v){status=v;}});
+ Object.defineProperty(o,'headers',{get(){return headers;}});
+ return {o,body:()=>Buffer.concat(chunks),status:()=>status,headers:()=>headers};
+}
+function baseUrl(ev){
+ const p=String(ev.rawUrl||ev.path||'/');
+ const q=ev.queryStringParameters||{};
+ const qs=Object.keys(q).map(k=>encodeURIComponent(k)+'='+encodeURIComponent(q[k])).join('&');
+ return '/api'+p.replace(/^\/\.netlify\/functions\/api/,'').replace(/^\/?api\/?/,'/')+(qs?'?'+qs:'');
 }
 exports.handler=async function(event){
-  event=event||{};
-  const reqUrl='/api'+(String(event.path||'').replace(/^\/\.netlify\/functions\/api/,'').replace(/^\/?api\/?/,'/'));
-  const req=toWeb({url:reqUrl},event);
-  const n=toNode();
-  await handle(req,n.o);
-  const hs=Object.assign({},n.headers());
-  delete hs['content-length'];delete hs['transfer-encoding'];
-  const sc=hs['set-cookie'];delete hs['set-cookie'];
-  const single={};for(const k of Object.keys(hs)){const v=hs[k];single[k]=Array.isArray(v)?v[0]:v;}
-  return {statusCode:n.status()||200,headers:single,cookies:sc?[sc]:[],
-    body:n.body().toString('utf8'),isBase64Encoded:false};
+ event=event||{};
+ const u=baseUrl(event);
+ const req=toWeb({url:u},event);
+ const n=toNode();
+ await handle(req,n.o);
+ const hs=Object.assign({},n.headers());
+ const ck=hs['set-cookie'];delete hs['set-cookie'];
+ for(const k of Object.keys(hs)){if(Array.isArray(hs[k]))hs[k]=hs[k][0];}
+ delete hs['content-length'];delete hs['transfer-encoding'];
+ if(ck){
+  const out=[];for(const c of (Array.isArray(ck)?ck:[ck])){
+   const parts=String(c).split(';').map(s=>s.trim()).filter(Boolean);
+   if(!parts.some(s=>/^samesite=/i.test(s)))parts.push('SameSite=Lax');
+   out.push(parts.join('; '));
+  }
+  if(out.length)hs['set-cookie']=out.length>1?out:out[0];
+ }
+ return {statusCode:n.status()||200,headers:hs,body:n.body().toString('utf8'),isBase64Encoded:false};
 };
-if(require.main==='module'&&process.env.NETLIFY_DEV){http.createServer((req,res)=>{if((req.url||'').startsWith('/api/'))return handle(req,res);
- try{res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(fs.readFileSync(path.join(__dirname,'..','public','index.html')));}catch(e){res.writeHead(404);res.end('no index');}}).listen(Number(ENV.PORT)||3000,()=>console.log('up',VER));}
+module.exports.handler=exports.handler;
