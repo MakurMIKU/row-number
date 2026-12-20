@@ -297,7 +297,12 @@ async function setKeyDlg(u,has){
   <label>选择秘钥</label><select id="sk">${free.map(k=>`<option value="${esc(k.id)}">${esc(k.code)}</option>`).join('')}</select>
   <div class="row"><button class="btn ghost" id="cNo">取消</button><button class="btn ok" id="cYes">确认分配</button></div>`);
  $('#cNo').onclick=closeModal;
- $('#cYes').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{const j=await call('/admin/setkey',{user:u,id:$('#sk').value});closeModal();toast('已分配 '+j.code);loadAdmin();}catch(e){toast(e.message,'e');b.disabled=false;}};
+ $('#cYes').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{const j=await call('/admin/setkey',{user:u,id:$('#sk').value});
+   modal(`<h3>✅ 秘钥已启用</h3><div class="muted">已分配给 <b>${esc(u)}</b>，秘钥队列显示「已启用」。</div>
+    <div class="uv" style="margin-top:10px"><code style="font-size:16px">${esc(j.code)}</code><button class="mini" data-copy="${esc(j.code)}">复制</button></div>
+    <button class="btn ghost" id="cNo" style="margin-top:14px">关闭</button>`);
+   $('#cNo').onclick=closeModal;on('[data-copy]',b=>copy(b.dataset.copy));loadAdmin();
+  }catch(e){toast(e.message,'e');b.disabled=false;b.textContent='确认分配';}};
 }
 
 /* ===== 事件 ===== */
