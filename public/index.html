@@ -147,9 +147,10 @@ async function usersHTML(){
   const tags=`<span class="tag t${u.level}">${LV[u.level]}</span>${u.disabled?'<span class="tag t-dis">已禁用</span>':''}`;
   const info=`<div class="u1"><span class="un">${esc(u.user)}</span>${tags}<span class="u2">${u.level} · ${LV[u.level]}</span></div>
    <div class="u2">密码：${esc(u.pass)}</div>
-   <div class="uv"><span>秘钥：</span><code>${u.key?esc(u.key):(u.keyUsed?'（已使用）':'（无）')}</code>
+   <div class="uv"><span>秘钥：</span><code>${u.key?esc(u.key):(u.keyUsed?'（已使用）':'（无秘钥）')}</code>
    ${u.key?`<button class="mini" data-copy="${esc(u.key)}">复制</button>`:(u.keyUsed?`<button class="mini" data-reissue="${esc(u.user)}">补发秘钥</button>`:'')}</div>`;
   const acts=`<div class="acts">
+   ${ME.isRoot&&!u.isRoot?`<button class="mini p" data-setkey="${esc(u.user)}" data-has="${u.key||u.keyUsed?1:0}">🔑 设置秘钥</button>`:''}
    ${ME.isRoot&&!u.isRoot?`<button class="mini p" data-role="${esc(u.user)}" data-lv="${u.level}">🔁 修改权限</button>`:''}
    ${!u.isRoot&&(ME.level>=2||u.level<ME.level)?`<button class="mini" data-reset="${esc(u.user)}">🔄 重置密码</button>`:''}
    ${!u.isRoot&&ME.level>=2?`<button class="mini d" data-del="${esc(u.user)}">🗑 删除账户</button>`:''}</div>`;
@@ -158,13 +159,13 @@ async function usersHTML(){
 }
 async function keysHTML(){if(ME.level<2)return '';
  const j=await call('/admin/keys');
- const list=j.list.filter(k=>!k.used||k.by===ME.user);
+ const list=ME.level>=3?j.list:j.list.filter(k=>!k.used||k.by===ME.user);
  if(!list.length)return '<div class="empty">还没有秘钥，点上面生成一个</div>';
  return list.map(k=>`<div class="kr"><div style="flex:1;min-width:0">
   <div class="id">${esc(k.code)}</div>
   <div class="who">${k.used?`已被 ${esc(k.usedBy||'?')} 使用`:(k.bound?`已绑定 ${esc(k.bound)}`:'未启用 · '+fmt(k.at))}</div></div>
   <span class="st ${k.used?'s-used':'s-free'}">${k.used?'已启用':'未启用'}</span>
-  ${k.canDel?`<button class="mini d" data-delkey="${k.id}">删除</button>`:''}</div>`).join('');
+  ${k.canDel?`<button class="mini d" data-delkey="${k.id}" data-used="${k.used?1:0}">删除</button>`:''}</div>`).join('');
 }
 async function adminHTML(){
  const [us,ks]=await Promise.all([usersHTML(),keysHTML()]);
@@ -173,8 +174,8 @@ async function adminHTML(){
   <div class="utb">${us}</div>
   </div>
  <div class="card"><h2>🔑 秘钥管理</h2>
-  <div class="muted" style="margin-bottom:10px">秘钥由系统自动生成，注册时一次性使用。</div>
-  <button class="btn ok" id="genKeyBtn">＋ 生成秘钥</button>
+  <div class="muted" style="margin-bottom:10px">秘钥注册时一次性使用；ROOT 可自定义秘钥、删除已启用秘钥、设置用户秘钥。</div>
+  <div class="row"><button class="btn ok" id="genKeyBtn">＋ 生成秘钥</button>${ME.level>=3?`<button class="btn g" id="customKeyBtn">✏️ 自定义秘钥</button>`:''}</div>
   ${ME.level>=2?`<h2 style="margin-top:18px">秘钥队列</h2>${ks}`:''}</div>`;
 }
 function viewMe(){
@@ -183,12 +184,12 @@ function viewMe(){
   <div class="uv" style="margin-top:0"><span style="width:64px;color:var(--sub)">用户名</span><code>${esc(ME.user)}</code></div>
   <div class="uv"><span style="width:64px;color:var(--sub)">密码</span><code>${esc(ME.pass||'••••••')}</code>
    ${ME.pass?`<button class="mini" data-copy="${esc(ME.pass)}">复制</button>`:''}</div>
-  <div class="uv"><span style="width:64px;color:var(--sub)">秘钥</span><code>${ME.key?esc(ME.key):(ME.keyUsed?'（已使用）':'（无）')}</code>
+  <div class="uv"><span style="width:64px;color:var(--sub)">秘钥</span><code>${ME.key?esc(ME.key):(ME.keyUsed?'（已使用）':'（无秘钥）')}</code>
    ${ME.key?`<button class="mini" data-copy="${esc(ME.key)}">复制</button>`:''}</div>
   <div class="uv"><span style="width:64px;color:var(--sub)">权限</span><code>${lv} · ${LV[lv]}${ME.isRoot?'（ROOT）':''}</code></div>
   <button class="btn" id="chpassBtn">🔒 修改密码</button>
   <button class="btn ghost" id="logoutBtn">退出登录</button></div>
-  ${lv>=2?`<div class="card"><h2>🛠 管理</h2><button class="btn g" id="newUserBtn">⚡ 新建账号（用户名 / 密码 / 权限等级）</button><button class="btn ok" id="genKeyBtn">＋ 生成秘钥</button></div>`:''}
+  ${lv>=2?`<div class="card"><h2>🛠 管理</h2><button class="btn g" id="newUserBtn">⚡ 新建账号（用户名 / 密码 / 权限等级）</button><div class="row"><button class="btn ok" id="genKeyBtn">＋ 生成秘钥</button>${lv>=3?`<button class="btn g" id="customKeyBtn">✏️ 自定义秘钥</button>`:''}</div></div>`:''}
   <div id="adArea"><div class="empty">加载中…</div></div>`;
 }
 
@@ -199,6 +200,9 @@ const FEATLIST=[
  ['accounts',2,'👥','查看普通用户和自己','只看得到自己'],
  ['genkey',2,'➕','生成秘钥'],['delkey',2,'🗑','删除未启用的秘钥'],
  ['reset',2,'🔄','给用户补发秘钥 / 重置密码'],
+ ['delkeyany',3,'🗑','删除任意秘钥（含已启用，账号同步无秘钥）'],
+ ['customkey',3,'✏️','自定义秘钥：PP-xxx-随机数'],
+ ['setkey',3,'🔑','设置用户秘钥（空闲可选 / 已有则清除）'],
  ['role',3,'👑','提权 / 降权（普通 ⇄ 管理员）'],['all',3,'🌐','查看所有账号（含管理员）'],
  ['create',3,'⚡','新建账号（用户名 / 密码 / 等级）'],['deluser',3,'💥','删除任意账号']
 ];
@@ -272,6 +276,29 @@ function delDlg(u){
  $('#cYes').onclick=async e=>{const b=e.currentTarget;const p=$('#dp').value;if(!p)return toast('请输入对方密码','e');
   b.disabled=true;try{await call('/admin/deluser',{user:u,pass:p});closeModal();toast('账户已删除');loadAdmin();}catch(e){toast(e.message,'e');b.disabled=false;b.textContent='确认删除';}};
 }
+function customKeyDlg(){
+ modal(`<h3>✏️ 自定义秘钥</h3><div class="muted">输入 xxx，生成 PP-XXX-随机数；全库查重，不会和已有秘钥撞。</div>
+  <label>自定义段（1-20 位字母 / 数字 / 下划线）</label><input id="ck" class="mono" placeholder="MAKUR" autocomplete="off">
+  <div class="row"><button class="btn ghost" id="cNo">取消</button><button class="btn ok" id="cYes">生成</button></div>`);
+ $('#cNo').onclick=closeModal;
+ $('#cYes').onclick=async e=>{const b=e.currentTarget, tag=$('#ck').value.trim();
+  if(!/^[A-Za-z0-9_]{1,20}$/.test(tag))return toast('自定义段格式不对','e');
+  b.disabled=true;try{const j=await call('/admin/customkey',{tag});
+   modal(`<h3>✅ 秘钥已生成</h3><div class="uv"><code style="font-size:16px">${esc(j.key.code)}</code><button class="mini" data-copy="${esc(j.key.code)}">复制</button></div>
+    <div class="msg w" style="margin-top:12px">未启用，可拿去注册，或在用户行点「设置秘钥」分配。</div><button class="btn ghost" id="cNo" style="margin-top:0">关闭</button>`);
+   $('#cNo').onclick=closeModal;on('[data-copy]',b=>copy(b.dataset.copy));loadAdmin();
+  }catch(e){toast(e.message,'e');b.disabled=false;b.textContent='生成';}};
+}
+async function setKeyDlg(u,has){
+ if(has){confirmBox('清除该账号的秘钥？',`将删除 <b>${esc(u)}</b> 正在使用的秘钥，账号侧同步显示「无秘钥」。`,async()=>{await call('/admin/setkey',{user:u});toast('已清除秘钥');loadAdmin();},true);return;}
+ let free;try{const j=await call('/admin/keys');free=j.list.filter(k=>!k.used&&!k.bound);}catch(e){return toast(e.message,'e');}
+ if(!free.length)return toast('没有未使用的秘钥，先生成一枚','w');
+ modal(`<h3>🔑 设置秘钥</h3><div class="muted">给 <b>${esc(u)}</b> 分配一枚未使用的秘钥。</div>
+  <label>选择秘钥</label><select id="sk">${free.map(k=>`<option value="${esc(k.id)}">${esc(k.code)}</option>`).join('')}</select>
+  <div class="row"><button class="btn ghost" id="cNo">取消</button><button class="btn ok" id="cYes">确认分配</button></div>`);
+ $('#cNo').onclick=closeModal;
+ $('#cYes').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{const j=await call('/admin/setkey',{user:u,id:$('#sk').value});closeModal();toast('已分配 '+j.code);loadAdmin();}catch(e){toast(e.message,'e');b.disabled=false;}};
+}
 
 /* ===== 事件 ===== */
 function on(sel,fn){document.querySelectorAll(sel).forEach(el=>el.onclick=ev=>fn(ev.target.closest(sel),ev));}
@@ -294,9 +321,11 @@ function bind(){
  on('[data-role]',b=>roleDlg(b.dataset.role,Number(b.dataset.lv)));
  on('[data-reset]',b=>resetDlg(b.dataset.reset));
  on('[data-del]',b=>delDlg(b.dataset.del));
+ on('#customKeyBtn',customKeyDlg);
+ on('[data-setkey]',b=>setKeyDlg(b.dataset.setkey,b.dataset.has==='1'));
  on('[data-reissue]',b=>confirmBox('补发秘钥？',`给 ${esc(b.dataset.reissue)} 生成一枚新秘钥，旧秘钥作废。`,async()=>{const j=await call('/admin/rekey',{user:b.dataset.reissue});
   modal(`<h3>✅ 新秘钥</h3><div class="uv"><code style="font-size:16px">${esc(j.key.code)}</code><button class="mini" data-copy="${esc(j.key.code)}">复制</button></div><button class="btn ghost" id="cNo" style="margin-top:14px">关闭</button>`);$('#cNo').onclick=closeModal;on('[data-copy]',b=>copy(b.dataset.copy));loadAdmin();}));
- on('[data-delkey]',b=>confirmBox('删除秘钥？','未启用的秘钥删除后无法恢复。',async()=>{await call('/admin/delkey',{id:b.dataset.delkey});toast('已删除');loadAdmin();},true));
+ on('[data-delkey]',b=>confirmBox('删除秘钥？',b.dataset.used==='1'?'该秘钥已启用，删除后对应账号会显示「无秘钥」，且不可恢复。':'秘钥删除后无法恢复。',async()=>{await call('/admin/delkey',{id:b.dataset.delkey});toast('已删除');loadAdmin();},true));
 }
 async function loadAdmin(){const el=$('#adArea');if(!el)return;if(!ME||ME.level<2){el.innerHTML='';return;}try{el.innerHTML=await adminHTML();bind();}catch(e){el.innerHTML=`<div class="msg e">${esc(e.message)}</div>`;}}
 
@@ -319,7 +348,7 @@ async function render(){
  const lv=ME?ME.level:0;
  setPill();const app=$('#app');
  if(!ME||ME.disabled){app.innerHTML=ME&&ME.disabled?`<div class="card"><div class="msg e">账号已被禁用，请联系管理员</div><button class="btn ghost" id="logoutBtn">退出登录</button></div>
-  ${lv>=2?`<div class="card"><h2>🛠 管理</h2><button class="btn g" id="newUserBtn">⚡ 新建账号（用户名 / 密码 / 权限等级）</button><button class="btn ok" id="genKeyBtn">＋ 生成秘钥</button></div>`:''}`:viewAuth();
+  ${lv>=2?`<div class="card"><h2>🛠 管理</h2><button class="btn g" id="newUserBtn">⚡ 新建账号（用户名 / 密码 / 权限等级）</button><div class="row"><button class="btn ok" id="genKeyBtn">＋ 生成秘钥</button>${lv>=3?`<button class="btn g" id="customKeyBtn">✏️ 自定义秘钥</button>`:''}</div></div>`:''}`:viewAuth();
   if(ME&&ME.disabled){on('#logoutBtn',()=>call('/logout',{}).then(()=>{ME=null;render();}));return;}
   bindAuth();renderBar();return;}
  if(tab==='feats'&&ME.level>=2){app.innerHTML=viewFeats();loadAdmin();renderBar();return;}
