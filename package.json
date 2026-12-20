@@ -1,0 +1,16 @@
+{
+  "name": "row-number",
+  "version": "2.0.0",
+  "private": true,
+  "description": "取号排队 · Netlify 版",
+  "scripts": {
+    "start": "node functions/api.js",
+    "dev": "netlify dev"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^11.1.15"
+  }
+}
