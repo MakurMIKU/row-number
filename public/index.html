@@ -174,8 +174,8 @@ async function adminHTML(){
   <div class="utb">${us}</div>
   </div>
  <div class="card"><h2>🔑 秘钥管理</h2>
-  <div class="muted" style="margin-bottom:10px">秘钥注册时一次性使用；ROOT 可自定义秘钥、删除已启用秘钥、设置用户秘钥。</div>
-  <div class="row"><button class="btn ok" id="genKeyBtn">＋ 生成秘钥</button>${ME.level>=3?`<button class="btn g" id="customKeyBtn">✏️ 自定义秘钥</button>`:''}</div>
+  <div class="muted" style="margin-bottom:10px">秘钥注册时一次性使用；管理员可自定义秘钥，ROOT 另可删除已启用秘钥、设置用户秘钥。</div>
+  <div class="row"><button class="btn ok" id="genKeyBtn">＋ 生成秘钥</button>${ME.level>=2?`<button class="btn g" id="customKeyBtn">✏️ 自定义秘钥</button>`:''}</div>
   ${ME.level>=2?`<h2 style="margin-top:18px">秘钥队列</h2>${ks}`:''}</div>`;
 }
 function viewMe(){
@@ -189,7 +189,7 @@ function viewMe(){
   <div class="uv"><span style="width:64px;color:var(--sub)">权限</span><code>${lv} · ${LV[lv]}${ME.isRoot?'（ROOT）':''}</code></div>
   <button class="btn" id="chpassBtn">🔒 修改密码</button>
   <button class="btn ghost" id="logoutBtn">退出登录</button></div>
-  ${lv>=2?`<div class="card"><h2>🛠 管理</h2><button class="btn g" id="newUserBtn">⚡ 新建账号（用户名 / 密码 / 权限等级）</button><div class="row"><button class="btn ok" id="genKeyBtn">＋ 生成秘钥</button>${lv>=3?`<button class="btn g" id="customKeyBtn">✏️ 自定义秘钥</button>`:''}</div></div>`:''}
+  ${lv>=2?`<div class="card"><h2>🛠 管理</h2><button class="btn g" id="newUserBtn">⚡ 新建账号（用户名 / 密码 / 权限等级）</button><div class="row"><button class="btn ok" id="genKeyBtn">＋ 生成秘钥</button>${lv>=2?`<button class="btn g" id="customKeyBtn">✏️ 自定义秘钥</button>`:''}</div></div>`:''}
   <div id="adArea"><div class="empty">加载中…</div></div>`;
 }
 
@@ -201,7 +201,7 @@ const FEATLIST=[
  ['genkey',2,'➕','生成秘钥'],['delkey',2,'🗑','删除未启用的秘钥'],
  ['reset',2,'🔄','给用户补发秘钥 / 重置密码'],
  ['delkeyany',3,'🗑','删除任意秘钥（含已启用，账号同步无秘钥）'],
- ['customkey',3,'✏️','自定义秘钥：PP-xxx-随机数'],
+ ['customkey',2,'✏️','自定义秘钥：PP-xxx-随机数'],
  ['setkey',3,'🔑','设置用户秘钥（空闲可选 / 已有则清除）'],
  ['role',3,'👑','提权 / 降权（普通 ⇄ 管理员）'],['all',3,'🌐','查看所有账号（含管理员）'],
  ['create',3,'⚡','新建账号（用户名 / 密码 / 等级）'],['deluser',3,'💥','删除任意账号']
@@ -353,7 +353,7 @@ async function render(){
  const lv=ME?ME.level:0;
  setPill();const app=$('#app');
  if(!ME||ME.disabled){app.innerHTML=ME&&ME.disabled?`<div class="card"><div class="msg e">账号已被禁用，请联系管理员</div><button class="btn ghost" id="logoutBtn">退出登录</button></div>
-  ${lv>=2?`<div class="card"><h2>🛠 管理</h2><button class="btn g" id="newUserBtn">⚡ 新建账号（用户名 / 密码 / 权限等级）</button><div class="row"><button class="btn ok" id="genKeyBtn">＋ 生成秘钥</button>${lv>=3?`<button class="btn g" id="customKeyBtn">✏️ 自定义秘钥</button>`:''}</div></div>`:''}`:viewAuth();
+  ${lv>=2?`<div class="card"><h2>🛠 管理</h2><button class="btn g" id="newUserBtn">⚡ 新建账号（用户名 / 密码 / 权限等级）</button><div class="row"><button class="btn ok" id="genKeyBtn">＋ 生成秘钥</button>${lv>=2?`<button class="btn g" id="customKeyBtn">✏️ 自定义秘钥</button>`:''}</div></div>`:''}`:viewAuth();
   if(ME&&ME.disabled){on('#logoutBtn',()=>call('/logout',{}).then(()=>{ME=null;render();}));return;}
   bindAuth();renderBar();return;}
  if(tab==='feats'&&ME.level>=2){app.innerHTML=viewFeats();loadAdmin();renderBar();return;}
