@@ -487,7 +487,7 @@ function viewAdmin(){
  return `<div class="card"><h2>${ic('sliders')} 管理</h2>
   <button class="btn g" id="newUserBtn">${ic('userplus')} 新建账号</button>
   <div class="row"><button class="btn ok" id="genKeyBtn">${ic('plus')} 生成秘钥</button><button class="btn g" id="customKeyBtn">${ic('pencil')} 自定义秘钥</button></div></div>
- <div id="adArea"><div class="empty">加载中…</div></div>`;
+ <div id="adArea" data-dyn="1"><div class="empty">加载中…</div></div>`;
 }
 
 /* ===== 弹窗 ===== */
@@ -664,10 +664,12 @@ function bind(){
   modal(`<h3>${ic('check')} 新秘钥</h3><div class="uv"><code style="font-size:16px">${esc(j.key.code)}</code><button class="mini" data-copy="${esc(j.key.code)}">复制</button></div><button class="btn ghost" id="cNo" style="margin-top:14px">关闭</button>`);$('#cNo').onclick=closeModal;on('[data-copy]',b=>copy(b.dataset.copy));loadAdmin();});
  on('[data-delkey]',async b=>{await call('/admin/delkey',{id:b.dataset.delkey});toast('已删除');loadAdmin();});
 }
-let adminDrawn='';
+let adminDrawn='',adminSeq=0,paintedView='';
 async function loadAdmin(){const el=$('#adArea');if(!el)return;
+ const seq=++adminSeq;
  if(!ME||ME.level<2){if(el.innerHTML!==''){el.innerHTML='';adminDrawn='';}return;}
- try{const h=await adminHTML();if(adminDrawn===h&&el.dataset.drawn==='1')return;
+ try{const h=await adminHTML();if(seq!==adminSeq||!el.isConnected)return;
+  if(adminDrawn===h&&el.dataset.drawn==='1')return;
   patchDOM(el,h);el.dataset.drawn='1';adminDrawn=h;bind();}
  catch(e){el.innerHTML=`<div class="msg e">${esc(e.message)}</div>`;}}
 
@@ -803,7 +805,9 @@ function syncChildren(a,b){
   if(x.nodeType===3){if(x.nodeValue!==y.nodeValue)x.nodeValue=y.nodeValue;continue;}
   if(x.nodeType!==1)continue;
   if(x.tagName!==y.tagName){a.replaceChild(y.cloneNode(true),x);continue;}
-  syncAttrs(x,y);syncChildren(x,y);
+  syncAttrs(x,y);
+  if(x.dataset.dyn!==undefined)continue;  /* 动态区由 loadAdmin 独占，tab 比对不碰它 */
+  syncChildren(x,y);
  }
 }
 function patchDOM(root,html){
@@ -812,6 +816,11 @@ function patchDOM(root,html){
 }
 function paint(html,after){
  const app=$('#app');
+ const v=tab+':'+sub;
+ if(paintedView!==v){          /* 换页：不复用上一页的节点，杜绝内容串台 */
+  paintedView=v;adminSeq++;drawnHTML='';adminDrawn='';app.dataset.drawn='';
+  var ad=$('#adArea');if(ad)ad.dataset.drawn='';
+ }
  if(drawnHTML!==html||app.dataset.drawn!=='1'){
   const act=document.activeElement;
   const typing=act&&app.contains(act)&&/^(INPUT|SELECT|TEXTAREA)$/.test(act.tagName);
