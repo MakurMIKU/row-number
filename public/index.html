@@ -1,7 +1,14 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>取号排队</title><style>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>取号排队</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0b0d14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="取号">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 :root{--bg:#0b0d14;--card:#151927;--card2:#1c2133;--line:#262c42;--txt:#eef1f8;--sub:#8b93ab;--pri:#5b8cff;--pri2:#7c6bff;--ok:#25c281;--warn:#ffb43d;--bad:#ff5a6e;--gold:#ffd166}
 body{background:var(--bg);color:var(--txt);font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;padding:env(safe-area-inset-top) 14px calc(env(safe-area-inset-bottom) + 70px);max-width:720px;margin:0 auto;min-height:100vh}
@@ -134,7 +141,13 @@ function playDing(){ // 5 次「叮」，与震动/闪光节奏对齐（周期 .
  if(c.state==='running')fire();
  else c.resume().then(()=>setTimeout(fire,60)).catch(()=>{});
 }
-function vibrate5(){ // 5 次震动；iOS Safari / 多数 WebView 未实现，静默失败
+/* APP 壳（Capacitor）能力探测：普通浏览器走原来的 Web 路径，完全不受影响 */
+function capPlugin(n){try{return (window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins[n])||null;}catch(e){return null;}}
+const capOn=()=>!!(window.Capacitor&&window.Capacitor.Plugins);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function vibrate5(){ // 原生 Haptics 优先，其次 Vibration API
+ const H=capPlugin('Haptics');
+ if(H){try{for(let i=0;i<5;i++){await H.vibrate({duration:180});await sleep(240);}return true;}catch(e){}}
  try{if(typeof navigator.vibrate==='function')return !!navigator.vibrate([180,240,180,240,180,240,180,240,180]);}catch(e){}
  return false;
 }
@@ -146,20 +159,45 @@ function flash5(){ // 震动不可用时的可感知降级：全屏闪 5 下，�
  d.style.animation='none';void d.offsetWidth;d.style.animation='mkflash .42s ease 5';
  setTimeout(()=>{try{d.style.animation='';}catch(e){}},2400);
 }
-function statusNotice(title,text){
+async function statusNotice(title,text){
+ /* APP 壳：本地通知由系统发出，退后台/被杀也有声音与状态栏，等效于「后台发声」 */
+ const L=capPlugin('LocalNotifications');
+ if(L){try{
+  let d=(await L.checkPermissions()).display;
+  if(d!=='granted')d=(await L.requestPermissions()).display;
+  if(d==='granted'){
+   await L.schedule({notifications:[{id:Math.floor(Date.now()/1000)%2147483647,title,body:text,
+    schedule:{at:new Date(Date.now()+400)}}]});
+   return;
+  }
+ }catch(e){}}
+ /* iOS 主屏幕 Web App 必须从 Service Worker 发通知；页面里 new Notification 不可靠。
+    SW 不可用时退回页面通知；都没授权就标题闪烁，提示不会彻底消失。 */
+ try{
+  if('serviceWorker' in navigator){
+   const reg=await Promise.race([navigator.serviceWorker.ready,
+    new Promise(r=>setTimeout(()=>r(null),1500))]);
+   if(reg&&window.Notification&&Notification.permission==='granted'){
+    await reg.showNotification(title,{body:text,tag:'mkq-call',icon:'/icon-192.png',badge:'/icon-192.png'});
+    return;
+   }
+  }
+ }catch(e){}
  try{if(window.Notification&&Notification.permission==='granted'){new Notification(title,{body:text,tag:'mkq-call'});return;}}catch(e){}
- const t=document.title;let n=0; // 未授权时的降级：标题闪烁，保证提示不消失
+ const t=document.title;let n=0;
  const iv=setInterval(()=>{document.title=(n++%2)?'🔔 '+title:t;if(n>10){clearInterval(iv);document.title=t;}},600);
 }
 function notifyCall(no){playDing();vibrate5();flash5();statusNotice('🎫 已经轮到你喽','你是 '+no+' 号，请前往办理');}
 /* 真实手势里跑一次：既预热音频，又把「到底哪一层不支持」直接显示出来 */
-function testRemind(){
- const c=audio(),vibOk=vibrate5();
- playDing();flash5();statusNotice('🎫 测试提醒','声音 + 震动 + 闪光各 5 次');
+async function testRemind(){
+ const c=audio(),vibOk=await vibrate5();
+ playDing();flash5();await statusNotice('🎫 测试提醒','声音 + 震动 + 闪光各 5 次');
  const a=c?(c.state==='running'?'已就绪':c.state):'不支持';
- const v=typeof navigator.vibrate==='function'?(vibOk?'已下发':'被浏览器拒绝'):'此浏览器无 Vibration API';
- const n=window.Notification?Notification.permission:'不支持';
- toast('音频:'+a+' · 震动:'+v+' · 通知:'+n,'s',6000);
+ const v=capOn()?(capPlugin('Haptics')?'原生 Haptics '+(vibOk?'已执行':'失败'):'无 Haptics 插件')
+  :(typeof navigator.vibrate==='function'?(vibOk?'已下发':'被浏览器拒绝'):'此浏览器无 Vibration API');
+ const n=capOn()?(capPlugin('LocalNotifications')?'原生本地通知':(window.Notification?Notification.permission:'不支持'))
+  :(window.Notification?Notification.permission:'不支持');
+ toast((capOn()?'[APP壳] ':'')+'音频:'+a+' · 震动:'+v+' · 通知:'+n,'s',6000);
 }
 function askNotify(){
  if(!window.Notification)return toast('此浏览器不支持状态栏通知','w');
@@ -182,33 +220,51 @@ function bindRemind(){
 }
 
 /* ===== 信号弹窗 ===== */
-function showPending(p){
+let appAck=[];
+function ackEvent(id){if(!id)return;appAck.push(id);call('/app/sync',{ack:[id]}).catch(()=>{});}
+function ackFlush(){if(!appAck.length)return[];const a=appAck.splice(0);call('/app/sync',{ack:a}).catch(()=>appAck.push(...a));return a;}
+function showPending(p,ackId){
  if(p.type==='called'){
   modal(`<h3>🎉 已经轮到你喽</h3><div class="muted">叫号人：${esc(p.by||'管理员')} · ${fmt(p.at)}</div>
    <button class="btn g" id="fbYes">提示管理员</button><button class="btn ghost" id="fbLater">稍后</button>`);
-  $('#fbLater').onclick=()=>{closeModal();pendingShown=true;}; // 不清值，下次进页面仍会弹
+  $('#fbLater').onclick=()=>{closeModal();pendingShown=true;}; // 不 ack，事件留着等原生服务/下次进页面再提醒
   $('#fbYes').onclick=async e=>{const b=e.currentTarget;b.disabled=true;
-   try{await call('/feedback',{});closeModal();pendingShown=false;ST.pending=null;toast('已提示管理员');await refresh();}
+   try{await call('/feedback',{});closeModal();pendingShown=false;ST.pending=null;ackEvent(ackId);toast('已提示管理员');await refresh();}
    catch(x){toast(x.message,'e');b.disabled=false;}};
  }else{
   modal(`<h3>${p.type==='done'?'✅ 你已经被消号':'🚫 你已经被移出队列'}</h3>
    <div class="muted">操作人：${esc(p.by||'?')} · ${fmt(p.at)}</div>
    <button class="btn" id="akOk">知道了</button>`);
-  $('#akOk').onclick=async()=>{closeModal();ST.pending=null;try{await call('/ack',{});}catch(e){}};
+  $('#akOk').onclick=async()=>{closeModal();ST.pending=null;try{await call('/ack',{});}catch(e){}ackEvent(ackId);};
  }
 }
-function showFeedback(f){
+function showFeedback(f,ackId){
  modal(`<h3>📣 已经收到（账户 ${esc(f.user)}）的叫号反馈</h3>
   <div class="muted">是否消号？队首仍是该账户才会执行，避免误消新队首。</div>
   <div class="row"><button class="btn ghost" id="fbNo">暂不</button><button class="btn ok" id="fbDone">确认消号</button></div>`);
- $('#fbNo').onclick=async()=>{closeModal();ST.feedback=null;try{await call('/feedbackack',{});}catch(e){}};
+ $('#fbNo').onclick=async()=>{closeModal();ST.feedback=null;try{await call('/feedbackack',{});}catch(e){}ackEvent(ackId);};
  $('#fbDone').onclick=async e=>{const b=e.currentTarget;b.disabled=true;
-  try{await call('/admin/done',{user:f.user});ST.feedback=null;closeModal();toast('已消号');await refresh();render();}
-  catch(x){toast(x.message,'e');ST.feedback=null;try{await call('/feedbackack',{});}catch(_){}b.disabled=false;}};
+  try{await call('/admin/done',{user:f.user});ST.feedback=null;closeModal();ackEvent(ackId);toast('已消号');await refresh();render();}
+  catch(x){toast(x.message,'e');ST.feedback=null;try{await call('/feedbackack',{});}catch(_){}b.disabled=false;ackEvent(ackId);}};
 }
-/* 每轮刷新后跑：队首消费叫号槽 → 本地响铃+状态栏通知；再检查待弹值 */
+/* APP 壳适配路径：后端事件流。原生前台服务与网页共用同一端点，谁先拉到谁处理，ack 后不重复 */
+async function appSyncFlow(){
+ let j;try{j=await call('/app/sync',{ack:ackFlush()});}catch(e){return;}
+ for(const ev of (j.events||[])){
+  if(ev.type==='call'){
+   try{const r=await call('/callconsume',{token:ev.token});notifyCall(r.no||ev.no);}catch(e){}
+   ackEvent(ev.id); // 槽已消费或已失效，直接回收事件
+  }else if(ev.type==='pending'){
+   if(!$('#mask')&&!(ev.kind==='called'&&pendingShown))showPending({type:ev.kind,by:ev.by,at:ev.at},ev.id);
+  }else if(ev.type==='feedback'){
+   if(!$('#mask'))showFeedback({user:ev.user},ev.id);
+  }
+ }
+}
+/* 每轮刷新后跑：APP 壳走事件流，普通浏览器仍走 /status 信号槽 */
 async function checkSignals(){
  if(!ME||ME.disabled)return;
+ if(capOn()&&ST.appSync){await appSyncFlow();return;}
  if(ST.call&&ST.call.token&&ST.my&&ST.my.pos===1&&ST.call.user===ME.user){
   const no=ST.my.no;
   try{const j=await call('/callconsume',{token:ST.call.token});ST.call=null;
@@ -501,7 +557,11 @@ function renderBar(){
  b.onclick=e=>{const x=e.target.closest('[data-t]');if(!x)return;tab=x.dataset.t;render();};
  document.body.appendChild(b);
 }
-(async()=>{await bootSilent();await refresh();render();await checkSignals();
+(async()=>{
+ if('serviceWorker' in navigator){try{await Promise.race([
+   navigator.serviceWorker.register('/sw.js',{scope:'/'}),
+   new Promise(r=>setTimeout(r,2000))]);}catch(e){}}
+ await bootSilent();await refresh();render();await checkSignals();
  setInterval(async()=>{await bootSilent();await refresh();await checkSignals();
    if(ME&&!ME.disabled&&!$('#mask')){if(tab==='take')render();else if(tab==='me')loadAdmin();}},5000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){(async()=>{await bootSilent();await refresh();render();await checkSignals();})();}});})();
