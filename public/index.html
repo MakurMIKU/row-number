@@ -93,25 +93,47 @@ function confirmBox(title,text,fn,danger){
  $('#cYes').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{await fn();closeModal();}catch(e){toast(e.message,'e');b.disabled=false;b.textContent='确认';}};}
 function setPill(){const p=$('#pill');const s=p.querySelector('span');if(ST.__net===false){p.className='pill off';s.textContent='连接失败，重试中';return;}if(ST.__net===0){p.className='pill off';s.textContent='连接中…';return;}p.className='pill '+(ST.open?'on':'off');s.textContent=ST.open?'正在取号':'暂停取号';}
 
-/* ===== 提醒：声音可关，状态栏提示不可关 =====
+/* ===== 提醒：声音可关，震动与状态栏提示不可关 =====
    静音是本地偏好、不跟账号走；状态栏提示只提供「开启授权」，没有关闭入口。
-   浏览器/系统层的通知权限仍要用户自己点一次，那不是应用能替他关掉的。 */
-let mute=false,pendingShown=false;
+   之前声音不响的原因：叫号是轮询回调里异步触发的，新建的 AudioContext 一直 suspended，
+   currentTime 不前进，且播完就 close —— 必须在用户手势里 resume 一个单例 context。 */
+let mute=false,pendingShown=false,AC=null;
 try{mute=localStorage.getItem('mkq_mute')==='1';}catch(e){}
-function playDing(){if(mute)return;
- try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=new C(),o=c.createOscillator(),g=c.createGain();
-  o.type='sine';o.frequency.value=880;
-  g.gain.setValueAtTime(.0001,c.currentTime);
-  g.gain.exponentialRampToValueAtTime(.18,c.currentTime+.02);
-  g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+.38);
-  o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.4);
-  setTimeout(()=>{try{c.close();}catch(e){}},700);}catch(e){}}
+function audio(){
+ try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;
+  if(!AC)AC=new C();
+  if(AC.state==='suspended')AC.resume().catch(()=>{});
+  return AC;
+ }catch(e){return null;}
+}
+/* 任意一次真实手势里预热并 resume：之后轮询回调才能正常发声 */
+['pointerdown','touchend','click','keydown'].forEach(ev=>
+ document.addEventListener(ev,()=>{const c=audio();if(c&&c.state==='suspended')c.resume().catch(()=>{});},{passive:true,once:false}));
+function beep(c,t){
+ try{const o=c.createOscillator(),g=c.createGain();
+  o.type='sine';o.frequency.setValueAtTime(880,t);
+  g.gain.setValueAtTime(.0001,t);
+  g.gain.exponentialRampToValueAtTime(.18,t+.02);
+  g.gain.exponentialRampToValueAtTime(.0001,t+.30);
+  o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+.32);
+ }catch(e){}
+}
+function playDing(){ // 5 次「叮」，与震动节奏对齐
+ if(mute)return;
+ const c=audio();if(!c)return;
+ const fire=()=>{for(let i=0;i<5;i++)beep(c,c.currentTime+.04+i*.42);};
+ if(c.state==='running')fire();
+ else c.resume().then(()=>setTimeout(fire,60)).catch(()=>{});
+}
+function vibrate5(){ // 5 次震动；Android Chromium 有效，iOS Safari 未实现则静默失败
+ try{if(navigator.vibrate)navigator.vibrate([180,240,180,240,180,240,180,240,180]);}catch(e){}
+}
 function statusNotice(title,text){
  try{if(window.Notification&&Notification.permission==='granted'){new Notification(title,{body:text,tag:'mkq-call'});return;}}catch(e){}
  const t=document.title;let n=0; // 未授权时的降级：标题闪烁，保证提示不消失
  const iv=setInterval(()=>{document.title=(n++%2)?'🔔 '+title:t;if(n>10){clearInterval(iv);document.title=t;}},600);
 }
-function notifyCall(no){playDing();statusNotice('🎫 已经轮到你喽','你是 '+no+' 号，请前往办理');}
+function notifyCall(no){playDing();vibrate5();statusNotice('🎫 已经轮到你喽','你是 '+no+' 号，请前往办理');}
 function askNotify(){
  if(!window.Notification)return toast('此浏览器不支持状态栏通知','w');
  if(Notification.permission==='granted')return toast('状态栏通知已开启');
@@ -120,7 +142,8 @@ function askNotify(){
 }
 function canAskNotify(){return !!(window.Notification&&Notification.permission==='default');}
 function remindHTML(){
- return `<div class="row" style="margin-top:10px">
+ return `<div class="muted" style="margin-top:12px;font-size:12px">叫号时声音与震动各 5 次；震动、状态栏提示不可关，声音可单独关。</div>
+ <div class="row" style="margin-top:8px">
   <button class="btn ghost sm" id="muteBtn">${mute?'🔇 声音：关':'🔊 声音：开'}</button>
   ${canAskNotify()?`<button class="btn ghost sm" id="notifyBtn">🔔 开启状态栏通知</button>`:''}</div>`;
 }
@@ -272,7 +295,7 @@ function viewMe(){
 const FEATLIST=[
  ['login',0,'🔑','登录账号'],['reg',0,'🎉','秘钥注册'],['queue',0,'📋','查看排队列表'],
  ['take',1,'🎫','取号 / 放弃自己的号'],['chpass',1,'🔒','修改自己的密码'],
- ['notify',1,'🔔','叫号提醒：声音可关，状态栏提示不可关'],
+ ['notify',1,'🔔','叫号提醒：声音+震动各 5 次，仅声音可关'],
  ['toggle',2,'🔔','开启 / 关闭取号'],['call',2,'📣','叫下一个 / 消号 / 移出'],['clear',2,'🧹','清空队列'],
  ['accounts',2,'👥','查看普通用户和自己','只看得到自己'],
  ['genkey',2,'➕','生成秘钥'],['delkey',2,'🗑','删除未启用的秘钥'],
