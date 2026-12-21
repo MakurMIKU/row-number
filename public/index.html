@@ -292,6 +292,7 @@ async function keysHTML(){if(ME.level<2)return '';
   <div class="id">${esc(k.code)}</div>
   <div class="who">${k.used?`已被 ${esc(k.usedBy||'?')} 使用`:(k.bound?`已绑定 ${esc(k.bound)}`:'未启用 · '+fmt(k.at))}</div></div>
   <span class="st ${k.used?'s-used':'s-free'}">${k.used?'已启用':'未启用'}</span>
+  <button class="mini" data-copy="${esc(k.code)}">复制</button>
   ${k.canDel?`<button class="mini d" data-delkey="${k.id}" data-used="${k.used?1:0}">删除</button>`:''}</div>`).join('');
 }
 async function adminHTML(){
