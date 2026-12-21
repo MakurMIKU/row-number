@@ -64,6 +64,7 @@ input:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(91,140,255,.14)}
 .dlg h3{font-size:16px;margin-bottom:6px}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px}
 @keyframes sp{to{transform:rotate(360deg)}}
+@keyframes mkflash{0%,100%{opacity:0}45%{opacity:.9}}
 </style></head><body>
 <div class="hd"><div class="logo"><i>🎫</i> 取号排队</div><span class="pill off" id="pill"><b></b><span>连接中…</span></span></div>
 <div id="app" style="position:relative;z-index:1"></div>
@@ -110,30 +111,56 @@ function audio(){
 ['pointerdown','touchend','click','keydown'].forEach(ev=>
  document.addEventListener(ev,()=>{const c=audio();if(c&&c.state==='suspended')c.resume().catch(()=>{});},{passive:true,once:false}));
 function beep(c,t){
- try{const o=c.createOscillator(),g=c.createGain();
-  o.type='sine';o.frequency.setValueAtTime(880,t);
+ /* 双振荡器叠加 + 接近满幅增益：手机外放下比单 sine .18 响得多。
+    网页只能调到接近满幅，最终音量仍由系统「媒体音量」决定。 */
+ try{
+  const g=c.createGain();
   g.gain.setValueAtTime(.0001,t);
-  g.gain.exponentialRampToValueAtTime(.18,t+.02);
-  g.gain.exponentialRampToValueAtTime(.0001,t+.30);
-  o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+.32);
+  g.gain.exponentialRampToValueAtTime(.9,t+.015);
+  g.gain.setValueAtTime(.9,t+.20);
+  g.gain.exponentialRampToValueAtTime(.0001,t+.34);
+  g.connect(c.destination);
+  [[880,'triangle',.7],[1320,'sine',.35]].forEach(([f,ty,v])=>{
+   const o=c.createOscillator(),gg=c.createGain();
+   o.type=ty;o.frequency.setValueAtTime(f,t);gg.gain.value=v;
+   o.connect(gg);gg.connect(g);o.start(t);o.stop(t+.35);
+  });
  }catch(e){}
 }
-function playDing(){ // 5 次「叮」，与震动节奏对齐
+function playDing(){ // 5 次「叮」，与震动/闪光节奏对齐（周期 .42s）
  if(mute)return;
  const c=audio();if(!c)return;
  const fire=()=>{for(let i=0;i<5;i++)beep(c,c.currentTime+.04+i*.42);};
  if(c.state==='running')fire();
  else c.resume().then(()=>setTimeout(fire,60)).catch(()=>{});
 }
-function vibrate5(){ // 5 次震动；Android Chromium 有效，iOS Safari 未实现则静默失败
- try{if(navigator.vibrate)navigator.vibrate([180,240,180,240,180,240,180,240,180]);}catch(e){}
+function vibrate5(){ // 5 次震动；iOS Safari / 多数 WebView 未实现，静默失败
+ try{if(typeof navigator.vibrate==='function')return !!navigator.vibrate([180,240,180,240,180,240,180,240,180]);}catch(e){}
+ return false;
+}
+function flash5(){ // 震动不可用时的可感知降级：全屏闪 5 下，节奏与声音一致
+ let d=document.getElementById('mkflash');
+ if(!d){d=document.createElement('div');d.id='mkflash';
+  d.style.cssText='position:fixed;inset:0;z-index:60;pointer-events:none;background:rgba(255,209,102,.30);opacity:0';
+  document.body.appendChild(d);}
+ d.style.animation='none';void d.offsetWidth;d.style.animation='mkflash .42s ease 5';
+ setTimeout(()=>{try{d.style.animation='';}catch(e){}},2400);
 }
 function statusNotice(title,text){
  try{if(window.Notification&&Notification.permission==='granted'){new Notification(title,{body:text,tag:'mkq-call'});return;}}catch(e){}
  const t=document.title;let n=0; // 未授权时的降级：标题闪烁，保证提示不消失
  const iv=setInterval(()=>{document.title=(n++%2)?'🔔 '+title:t;if(n>10){clearInterval(iv);document.title=t;}},600);
 }
-function notifyCall(no){playDing();vibrate5();statusNotice('🎫 已经轮到你喽','你是 '+no+' 号，请前往办理');}
+function notifyCall(no){playDing();vibrate5();flash5();statusNotice('🎫 已经轮到你喽','你是 '+no+' 号，请前往办理');}
+/* 真实手势里跑一次：既预热音频，又把「到底哪一层不支持」直接显示出来 */
+function testRemind(){
+ const c=audio(),vibOk=vibrate5();
+ playDing();flash5();statusNotice('🎫 测试提醒','声音 + 震动 + 闪光各 5 次');
+ const a=c?(c.state==='running'?'已就绪':c.state):'不支持';
+ const v=typeof navigator.vibrate==='function'?(vibOk?'已下发':'被浏览器拒绝'):'此浏览器无 Vibration API';
+ const n=window.Notification?Notification.permission:'不支持';
+ toast('音频:'+a+' · 震动:'+v+' · 通知:'+n,'s',6000);
+}
 function askNotify(){
  if(!window.Notification)return toast('此浏览器不支持状态栏通知','w');
  if(Notification.permission==='granted')return toast('状态栏通知已开启');
@@ -142,13 +169,15 @@ function askNotify(){
 }
 function canAskNotify(){return !!(window.Notification&&Notification.permission==='default');}
 function remindHTML(){
- return `<div class="muted" style="margin-top:12px;font-size:12px">叫号时声音与震动各 5 次；震动、状态栏提示不可关，声音可单独关。</div>
+ return `<div class="muted" style="margin-top:12px;font-size:12px">叫号时声音、震动、屏幕闪光各 5 次；仅声音可关。震动无效时屏幕闪光兜底。</div>
  <div class="row" style="margin-top:8px">
   <button class="btn ghost sm" id="muteBtn">${mute?'🔇 声音：关':'🔊 声音：开'}</button>
+  <button class="btn ghost sm" id="testBtn">🧪 测试提醒</button>
   ${canAskNotify()?`<button class="btn ghost sm" id="notifyBtn">🔔 开启状态栏通知</button>`:''}</div>`;
 }
 function bindRemind(){
  on('#muteBtn',()=>{mute=!mute;try{localStorage.setItem('mkq_mute',mute?'1':'0');}catch(e){}render();});
+ on('#testBtn',testRemind);
  on('#notifyBtn',askNotify);
 }
 
@@ -295,7 +324,7 @@ function viewMe(){
 const FEATLIST=[
  ['login',0,'🔑','登录账号'],['reg',0,'🎉','秘钥注册'],['queue',0,'📋','查看排队列表'],
  ['take',1,'🎫','取号 / 放弃自己的号'],['chpass',1,'🔒','修改自己的密码'],
- ['notify',1,'🔔','叫号提醒：声音+震动各 5 次，仅声音可关'],
+ ['notify',1,'🔔','叫号提醒：声音+震动+闪光各 5 次，仅声音可关'],
  ['toggle',2,'🔔','开启 / 关闭取号'],['call',2,'📣','叫下一个 / 消号 / 移出'],['clear',2,'🧹','清空队列'],
  ['accounts',2,'👥','查看普通用户和自己','只看得到自己'],
  ['genkey',2,'➕','生成秘钥'],['delkey',2,'🗑','删除未启用的秘钥'],
