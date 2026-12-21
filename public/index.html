@@ -105,7 +105,11 @@ function setPill(){const p=$('#pill');const s=p.querySelector('span');if(ST.__ne
    静音是本地偏好、不跟账号走；状态栏提示只提供「开启授权」，没有关闭入口。
    之前声音不响的原因：叫号是轮询回调里异步触发的，新建的 AudioContext 一直 suspended，
    currentTime 不前进，且播完就 close —— 必须在用户手势里 resume 一个单例 context。 */
-let mute=false,pendingShown=false,AC=null;
+/* 「稍后」只抑制当前这一次叫号的弹窗：用 pending 的类型+时间戳做身份，
+   新一轮叫号 at 变化即自动失效，避免变成会话级永久静音（只响铃不弹窗）。 */
+let mute=false,pendingShownKey=null,AC=null;
+const pendingKey=p=>p?p.type+':'+p.at:'';
+const pendingSuppressed=p=>p&&p.type==='called'&&pendingShownKey===pendingKey(p);
 try{mute=localStorage.getItem('mkq_mute')==='1';}catch(e){}
 function audio(){
  try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;
@@ -227,9 +231,9 @@ function showPending(p,ackId){
  if(p.type==='called'){
   modal(`<h3>🎉 已经轮到你喽</h3><div class="muted">叫号人：${esc(p.by||'管理员')} · ${fmt(p.at)}</div>
    <button class="btn g" id="fbYes">提示管理员</button><button class="btn ghost" id="fbLater">稍后</button>`);
-  $('#fbLater').onclick=()=>{closeModal();pendingShown=true;}; // 不 ack，事件留着等原生服务/下次进页面再提醒
+  $('#fbLater').onclick=()=>{closeModal();pendingShownKey=pendingKey(p);}; // 只压这一次，不 ack，事件留着等下次进页面
   $('#fbYes').onclick=async e=>{const b=e.currentTarget;b.disabled=true;
-   try{await call('/feedback',{});closeModal();pendingShown=false;ST.pending=null;ackEvent(ackId);toast('已提示管理员');await refresh();}
+   try{await call('/feedback',{});closeModal();pendingShownKey=null;ST.pending=null;ackEvent(ackId);toast('已提示管理员');await refresh();}
    catch(x){toast(x.message,'e');b.disabled=false;}};
  }else{
   modal(`<h3>${p.type==='done'?'✅ 你已经被消号':'🚫 你已经被移出队列'}</h3>
@@ -252,10 +256,10 @@ async function appSyncFlow(){
  let j;try{j=await call('/app/sync',{ack:ackFlush()});}catch(e){return;}
  for(const ev of (j.events||[])){
   if(ev.type==='call'){
-   try{const r=await call('/callconsume',{token:ev.token});notifyCall(r.no||ev.no);}catch(e){}
+   try{const r=await call('/callconsume',{token:ev.token});pendingShownKey=null;notifyCall(r.no||ev.no);}catch(e){}
    ackEvent(ev.id); // 槽已消费或已失效，直接回收事件
   }else if(ev.type==='pending'){
-   if(!$('#mask')&&!(ev.kind==='called'&&pendingShown))showPending({type:ev.kind,by:ev.by,at:ev.at},ev.id);
+   if(!$('#mask')&&!pendingSuppressed({type:ev.kind,at:ev.at}))showPending({type:ev.kind,by:ev.by,at:ev.at},ev.id);
   }else if(ev.type==='feedback'){
    if(!$('#mask'))showFeedback({user:ev.user},ev.id);
   }
@@ -267,11 +271,11 @@ async function checkSignals(){
  if(capOn()&&ST.appSync){await appSyncFlow();return;}
  if(ST.call&&ST.call.token&&ST.my&&ST.my.pos===1&&ST.call.user===ME.user){
   const no=ST.my.no;
-  try{const j=await call('/callconsume',{token:ST.call.token});ST.call=null;
-   ST.pending={type:'called',by:j.by,at:Date.now()};notifyCall(no);}catch(e){}
+  try{const j=await call('/callconsume',{token:ST.call.token});ST.call=null;pendingShownKey=null;
+   ST.pending={type:'called',by:j.by,at:j.at};notifyCall(no);}catch(e){}
  }
  if($('#mask'))return;
- if(ST.pending&&!(ST.pending.type==='called'&&pendingShown))showPending(ST.pending);
+ if(ST.pending&&!pendingSuppressed(ST.pending))showPending(ST.pending);
  else if(ST.feedback)showFeedback(ST.feedback);
 }
 
