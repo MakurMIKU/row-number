@@ -3,7 +3,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>取号排队</title>
 <meta name="theme-color" content="#0a1113">
-<meta name="app-version" content="2.20.15">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="取号">
@@ -346,14 +345,16 @@ let ME=null,ST={open:true,notice:'',queue:[],my:null},tab='take',auth='login',su
 let page='home';   /* home=主页 / app=A板块 / auth=主页登录注册 */
 /* 版本清单唯一真源：网页端显示、下载按钮、APP 探针都读这一份 */
 const UPDATE_TXT='https://raw.githubusercontent.com/MakurMIKU/row-number/main/update.txt';
-let WEB_VER='2.20.15',APK_URL='https://www.cjkit.com/f/pq1rkdcpxx';
+let WEB_VER='',APK_URL='',UP_READY=false;   /* 清单没到之前：无版本号、无链接、不跳转 */
 async function loadUpdateTxt(){
  try{const r=await fetch(UPDATE_TXT+'?t='+Date.now(),{cache:'no-store'});
-  if(!r.ok)return;const t=await r.text(),o={};
+  if(!r.ok)return false;const t=await r.text(),o={};
   t.split(/\r?\n/).forEach(ln=>{const m=ln.match(/^\s*(version|url)\s*=\s*(.+?)\s*$/i);if(m)o[m[1].toLowerCase()]=m[2];});
-  if(o.version)WEB_VER=o.version;if(o.url)APK_URL=o.url;
-  const e=document.getElementById('fver');if(e)e.textContent=WEB_VER;
- }catch(e){}
+  if(o.version)WEB_VER=o.version;
+  if(o.url){APK_URL=o.url;UP_READY=true;}
+  const e=document.getElementById('fver');if(e)e.textContent=WEB_VER||'—';
+  return UP_READY;
+ }catch(e){return false;}
 }
 
 const API='/api';
@@ -768,7 +769,7 @@ function viewHome(){
  return '<div class="balls" id="balls">'+
   '<svg class="trail" id="trail" preserveAspectRatio="none">'+[0,1,2].map(i=>`<path class="tl" data-i="${i}" d=""/>`).join('')+'</svg>'+
   BALLS.map((b,i)=>`<div class="ball" data-b="${i}">${ic(b.i)}<em>${b.n}</em></div>`).join('')+'</div>'+
-  '<div class="hfoot" id="hfoot"><span class="fdot"></span><span id="hNet">已连接</span><span class="fver" id="fver">'+esc(WEB_VER)+'</span></div>';
+  '<div class="hfoot" id="hfoot"><span class="fdot"></span><span id="hNet">已连接</span><span class="fver" id="fver">'+esc(WEB_VER||'—')+'</span></div>';
 }
 /* 轨道：phi=0 为最近点（最大、最低），±120° 为远端（小、略高） */
 function orbit(phi){
@@ -848,8 +849,12 @@ function ballClick(ev){
  if(p!==0){rotateBalls(p===1?1:-1);return;}       /* 右球顺时针、左球逆时针，方向对称 */
  arm2(el,()=>runBall(BALLS[i].k),ev);           /* 中间球：一次高亮、两次才运行 */
 }
-function runBall(k){
- if(k==='dl'){location.href=APK_URL;return;}  /* 更新只改 APK_URL 一处 */
+async function runBall(k){
+ if(k==='dl'){
+  if(!UP_READY)await loadUpdateTxt();
+  if(!UP_READY||!APK_URL){toast('下载链接尚未就绪，请稍后重试','w');return;}
+  location.href=APK_URL;return;   /* 只认仓库清单，无任何本地兜底链接 */
+ }
  if(k==='web'){page='app';tab='take';sub='';render();return;}
  if(k==='fb'){
   modal(`<h3>${ic('megaphone')} 反馈</h3><div class="muted" style="line-height:1.9;margin:6px 0 12px">管理员暂未接入API<br>精力不足 请谅解</div><button class="btn ghost" id="cNo">关闭</button>`);
@@ -1279,7 +1284,8 @@ async function render(){
 $('#homeBtn').onclick=()=>{closeSide();page='home';render();};
 window.addEventListener('resize',alignFixed);
 (async()=>{
- const ok=await verifyOnce();render();loadUpdateTxt();
+ loadUpdateTxt();
+ const ok=await verifyOnce();render();
  loopTimer=setTimeout(loop,nextDelay(ok));
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){clearTimeout(loopTimer);loop();}});})();
 </script></body></html>
