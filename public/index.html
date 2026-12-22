@@ -3,6 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>取号排队</title>
 <meta name="theme-color" content="#0a1113">
+<meta name="app-version" content="2.18.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="取号">
@@ -141,10 +142,71 @@ input[type=range]::-moz-range-thumb{width:17px;height:17px;border-radius:50%;bac
 .fb.a .ic{transform:translateY(-2px) scale(1.12)}
 .fb:active .ic{transform:scale(.9)}
 #offlineBar .ic{width:1.15em;height:1.15em;vertical-align:-.22em}
+
+/* ===== 主页门户层（风格沿用 A 板块） ===== */
+.hometop{display:flex;align-items:center;gap:11px;padding:16px 2px 12px;position:relative;z-index:6}
+.morb{width:46px;height:46px;flex:none;border-radius:50%;position:relative;display:grid;place-items:center;background:var(--card);border:1px solid var(--line)}
+.morb::before{content:'';position:absolute;inset:0;border-radius:50%;padding:1.5px;
+ background:conic-gradient(from var(--pillAng),transparent 0 55%,var(--pri) 72%,#4d8cff 84%,#fff 94%,transparent 100%);
+ -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+ mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;
+ animation:pillEdge 3.2s linear infinite}
+.morb b{font-size:21px;font-weight:900;letter-spacing:-1px;
+ background:linear-gradient(115deg,#39C5BB,#4d8cff,#fff,#39C5BB);background-size:300% 300%;
+ -webkit-background-clip:text;background-clip:text;color:transparent;animation:mFlow 4.5s ease infinite}
+@keyframes mFlow{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+.htxt{flex:1;min-width:0;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.htxt span{color:var(--sub);font-weight:600;font-size:12.5px;margin-left:9px}
+.gearb{width:42px;height:42px;flex:none;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--priL);display:grid;place-items:center;cursor:pointer;transition:.25s}
+.gearb .ic{width:22px;height:22px}
+.gearb.spinning .ic{animation:gearSpin 2.2s linear infinite}
+@keyframes gearSpin{to{transform:rotate(360deg)}}
+/* 右状态栏：右:左 = 0.382:0.618 */
+#sideDim{position:fixed;inset:0;z-index:19;background:rgba(4,9,10,.42);opacity:0;pointer-events:none;transition:opacity .38s var(--ease)}
+#sideDim.on{opacity:1;pointer-events:auto}
+#side{position:fixed;top:0;bottom:0;left:61.8%;width:38.2%;z-index:20;background:var(--card);
+ border-left:1px solid var(--line);box-shadow:-14px 0 40px rgba(0,0,0,.45);
+ transform:translateX(105%);transition:transform .38s cubic-bezier(.4,0,.2,1);
+ padding:calc(env(safe-area-inset-top) + 20px) 12px calc(env(safe-area-inset-bottom) + 20px);
+ display:flex;flex-direction:column;gap:10px}
+#side.on{transform:none}
+.srow{display:flex;flex-direction:column;gap:4px;padding:11px 2px;border-bottom:1px solid var(--line)}
+.srow span{font-size:11px;color:var(--sub)}
+.srow b{font-size:13px;word-break:break-all}
+.srow b.lv{color:var(--priL);font-size:19px}
+#side .sbtn{width:100%;margin-top:6px;padding:11px 4px;border:0;border-radius:12px;
+ background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff;font:700 13px inherit;cursor:pointer}
+/* 三球：近大远小，点击左右球同步旋转 */
+.balls{position:relative;height:250px;margin:26px 0 10px;perspective:800px}
+.ball{position:absolute;left:50%;top:50%;width:150px;height:150px;margin:-75px 0 0 -75px;border-radius:50%;
+ border:1px solid rgba(57,197,187,.45);
+ background:radial-gradient(circle at 34% 28%,#1c4a4a,#102326 72%);
+ box-shadow:0 14px 40px rgba(0,0,0,.45),inset 0 0 26px rgba(57,197,187,.12);
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+ cursor:pointer;user-select:none;will-change:transform;
+ transition:transform .55s cubic-bezier(.4,0,.2,1),opacity .55s,filter .55s}
+.ball .ic{width:34px;height:34px;stroke:var(--priL)}
+.ball em{font-style:normal;font-size:14px;font-weight:700;letter-spacing:.5px}
+.ball.p0{z-index:3;opacity:1}
+.ball.ps{z-index:2;opacity:.62;filter:saturate(.8)}
+.homebtn{width:34px;height:34px;flex:none;border-radius:50%;border:1px solid var(--line);
+ background:var(--card);color:var(--priL);display:grid;place-items:center;cursor:pointer}
+.homebtn .ic{width:18px;height:18px}
 </style></head><body>
 <div id="offlineBar" style="display:none;position:fixed;top:0;left:0;right:0;z-index:98;background:#c0392b;color:#fff;font-size:12px;text-align:center;padding:6px 10px"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 17.5a4 4 0 0 1 .3-8A6 6 0 0 1 18 10a3.5 3.5 0 0 1 .4 7.5H6.5Z"/><path d="M3.5 3.5 20.5 20.5"/></svg> 网络已断开 · 当前为本地界面，操作暂不可用</div>
-<div class="hd"><div class="logo"><i><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a3 3 0 0 0 0 6v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a3 3 0 0 0 0-6Z"/><path d="M12 5v2M12 10v1M12 13v1M12 18v2"/></svg></i> 取号排队</div><span class="pill off" id="pill"><b></b><span>连接中…</span></span></div>
+<div class="hd" id="ahd" style="display:none"><button class="homebtn" id="homeBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 3.5 20.5 11"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-6h4v6"/></svg></button><div class="logo"><i><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a3 3 0 0 0 0 6v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a3 3 0 0 0 0-6Z"/><path d="M12 5v2M12 10v1M12 13v1M12 18v2"/></svg></i> 取号排队</div><span class="pill off" id="pill"><b></b><span>连接中…</span></span></div>
+<div class="hometop" id="hometop">
+ <div class="morb"><b>M</b></div>
+ <div class="htxt" id="hUser"></div>
+ <button class="gearb" id="gearBtn" aria-label="设置"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg></button>
+</div>
 <div id="app" style="position:relative;z-index:1"></div>
+<div id="sideDim"></div>
+<div id="side">
+ <div class="srow"><span>用户名</span><b id="sUser"></b></div>
+ <div class="srow"><span>权限等级</span><b class="lv" id="sLv"></b></div>
+ <button class="sbtn" id="sideLoginBtn">登录 / 注册</button>
+</div>
 <div id="modal"></div>
 <script>
 /* ===== 统一线性图标（替换全部 emoji） ===== */
@@ -171,7 +233,10 @@ const ICON={
  refresh:'<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/>',
  pencil:'<path d="M4 20h4L20 8l-4-4L4 16v4Z"/><path d="M14 6l4 4"/>',
  copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
- warn:'<path d="M12 4 2.5 20h19L12 4Z"/><path d="M12 10v4M12 17h.01"/>'
+ warn:'<path d="M12 4 2.5 20h19L12 4Z"/><path d="M12 10v4M12 17h.01"/>',
+ gear:'<circle cx="12" cy="12" r="3.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/>',
+ home:'<path d="M3.5 11 12 3.5 20.5 11"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-6h4v6"/>',
+ download:'<path d="M12 3v12M7.5 10.5 12 15l4.5-4.5"/><path d="M4 18v2.5h16V18"/>'
 };
 function ic(n,cls){return `<svg class="ic${cls?' '+cls:''}" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]||''}</svg>`;}
 
@@ -179,6 +244,8 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LV={0:'访客',1:'普通用户',2:'管理员',3:'ROOT'};
 let ME=null,ST={open:true,notice:'',queue:[],my:null},tab='take',auth='login',sub='',poller=null;
+let page='home';   /* home=主页 / app=A板块 / auth=主页登录注册 */
+const APK_URL='https://www.cjkit.com/f/80uoaexwyb';   /* 下载球唯一后段，更新只改这里 */
 
 const API='/api';
 async function call(p,b){let r;
@@ -212,8 +279,9 @@ function guard(fn,min){
  return fn();
 }
 
-/* ===== 本地提醒偏好：音量 0-100 / 震动 / 页面闪烁 / 高光渐隐 0-1000ms ===== */
-let vol=100,vibOn=true,flashOn=true,armFade=150,showPass=false;
+/* ===== 本地提醒偏好：音量 0-100 / 震动 / 页面闪烁 / 高光渐隐 0-1000ms =====
+   vol 默认 60：分贝线性下滑杆中段即适中音量，不再一上来就满幅吵。 */
+let vol=60,vibOn=true,flashOn=true,armFade=150,showPass=false;
 try{const v=localStorage.getItem('mkq_vol');if(v!==null)vol=Math.max(0,Math.min(100,Number(v)));
  vibOn=localStorage.getItem('mkq_vib')!=='0';flashOn=localStorage.getItem('mkq_flash')!=='0';
  const f=localStorage.getItem('mkq_armfade');if(f!==null&&/^\d+$/.test(f))armFade=Math.min(1000,Number(f));}catch(e){}
@@ -233,8 +301,12 @@ function audio(){
 }
 ['pointerdown','touchend','click','keydown'].forEach(ev=>
  document.addEventListener(ev,()=>{const c=audio();if(c&&c.state==='suspended')c.resume().catch(()=>{});},{passive:true,once:false}));
+/* 0-100 按分贝线性映射（D=40dB）：每 1% 约 0.4dB，全程听感均匀。
+   直接拿 vol/100 当幅度会让 1%~5% 跳变、5%~100% 几乎听不出差别。 */
+function volGain(v){if(v<=0)return 0;if(v>=100)return .9;
+ return .9*Math.pow(10,-40*(1-v/100)/20);}
 function beep(c,t){
- const g0=.9*(vol/100);if(g0<=0)return;
+ const g0=volGain(vol);if(g0<=0)return;
  try{
   const g=c.createGain();
   g.gain.setValueAtTime(.0001,t);
@@ -346,14 +418,14 @@ function authHTML(){
  <button class="btn ghost" id="authBackBtn" style="margin-top:10px">返回</button></div>`;
 }
 function bindAuth(){
- const back=$('#authBackBtn');if(back)back.onclick=()=>{sub='';render();};
+ const back=$('#authBackBtn');if(back)back.onclick=()=>{sub='';if(page==='auth')page='home';render();};
  $('#swapBtn').onclick=()=>{auth=auth==='reg'?'login':'reg';render();};
  const go=async b=>{const user=$('#user').value.trim(),pass=$('#pass').value;
   if(auth==='reg'){const key=$('#key').value.trim();if(!key||!user||!pass)return toast('请完整填写','e');}
   else if(!user||!pass)return toast('请填写用户名和密码','e');
   b.disabled=true;b.innerHTML='<span class="spin"></span>';
   try{const j=await call(auth==='reg'?'/register':'/login',{user,pass,key:$('#key')?$('#key').value.trim():undefined});
-   ME=j.auth||null;saveMe();netFail=0;netTip('');tab='take';sub='';ST=Object.assign({},ST,{auth:ME});render();await bootSilent();}catch(e){toast(e.message,'e');b.disabled=false;b.textContent=auth==='reg'?'注册并进入':'登录';}};
+   ME=j.auth||null;saveMe();netFail=0;netTip('');sub='';if(page==='auth')page='home';else tab='take';ST=Object.assign({},ST,{auth:ME});render();await bootSilent();}catch(e){toast(e.message,'e');b.disabled=false;b.textContent=auth==='reg'?'注册并进入':'登录';}};
  $('#authBtn').onclick=e=>go(e.target);
  $('#pass').onkeydown=e=>{if(e.key==='Enter')go($('#authBtn'));};
 }
@@ -577,6 +649,81 @@ async function setKeyDlg(u,has){
   }catch(e){toast(e.message,'e');b.disabled=false;b.textContent='确认分配';}};
 }
 
+
+/* ===== 主页门户层：三球 + 齿轮 + 右状态栏 ===== */
+const BALLS=[{k:'dl',n:'下载APP',i:'download'},{k:'web',n:'网页端',i:'ticket'},{k:'fb',n:'反馈',i:'megaphone'}];
+let ballRot=0,ballAnimating=false,sideOpen=false;
+const LVN=()=>LV[ME?ME.level:0];
+function viewHome(){
+ return '<div class="balls" id="balls">'+BALLS.map((b,i)=>`<div class="ball" data-b="${i}">${ic(b.i)}<em>${b.n}</em></div>`).join('')+'</div>';
+}
+function ballPos(i){const d=(i-ballRot+3)%3;return d===0?0:(d===1?1:-1);}
+function layoutBalls(instant){
+ document.querySelectorAll('.ball').forEach((el,i)=>{
+  const p=ballPos(i);
+  if(instant)el.style.transition='none';
+  el.className='ball '+(p===0?'p0':'ps');
+  el.style.transform=`translateX(${p*66}%) scale(${p===0?1:.7})`;
+  el.style.zIndex=p===0?3:2;
+ });
+ if(instant){
+  const rst=()=>document.querySelectorAll('.ball').forEach(el=>el.style.transition='');
+  if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>requestAnimationFrame(rst));else rst();
+ }
+}
+function ballClick(ev){
+ if(ballAnimating)return;                       /* 动画播放中操作无反馈 */
+ const el=ev.currentTarget,i=Number(el.dataset.b),p=ballPos(i);
+ if(p!==0){
+  ballAnimating=true;
+  ballRot=(ballRot+(p===1?1:2))%3;             /* 点右球往右转、点左球往左转，其余同步旋转 */
+  layoutBalls(false);
+  setTimeout(()=>{ballAnimating=false;},580);
+  return;
+ }
+ arm2(el,()=>runBall(BALLS[i].k),ev);           /* 中间球：一次高亮、两次才运行 */
+}
+function runBall(k){
+ if(k==='dl'){location.href=APK_URL;return;}  /* 更新只改 APK_URL 一处 */
+ if(k==='web'){page='app';tab='take';sub='';render();return;}
+ if(k==='fb'){
+  modal(`<h3>${ic('megaphone')} 反馈</h3><div class="muted" style="line-height:1.9;margin:6px 0 12px">管理员暂未接入API<br>精力不足 请谅解</div><button class="btn ghost" id="cNo">关闭</button>`);
+  $('#cNo').onclick=closeModal;
+ }
+}
+function fillSide(){
+ const a=$('#sUser'),b=$('#sLv');
+ if(a)a.textContent=ME?ME.user:'无数据';
+ if(b)b.textContent=String(ME?ME.level:0);
+}
+function fillHomeInfo(){
+ const u=$('#hUser');if(u)u.innerHTML=`${ME?esc(ME.user):'无数据'} <span>${LVN()}</span>`;
+ if(sideOpen)fillSide();
+}
+function openSide(){sideOpen=true;fillSide();$('#side').classList.add('on');$('#sideDim').classList.add('on');}
+function closeSide(){if(!sideOpen)return;sideOpen=false;$('#side').classList.remove('on');$('#sideDim').classList.remove('on');}
+/* 齿轮：第一次高亮并转起来，第二次划入右状态栏 */
+function gearClick(ev){
+ const el=$('#gearBtn');if(!el)return;
+ if(sideOpen){closeSide();return;}
+ arm2(el,()=>openSide(),ev,()=>el.classList.add('spinning'));
+}
+/* 右状态栏展示时，点击非右状态栏处即缩回（带动画） */
+document.addEventListener('click',e=>{
+ if(!sideOpen)return;
+ const side=$('#side'),gear=$('#gearBtn');
+ if(side&&side.contains(e.target))return;
+ if(gear&&gear.contains(e.target))return;
+ closeSide();
+},true);
+function bindHome(){
+ const g=$('#gearBtn');if(g)g.onclick=gearClick;
+ const lg=$('#sideLoginBtn');if(lg)lg.onclick=()=>{closeSide();page='auth';auth='login';render();};
+ const dm=$('#sideDim');if(dm)dm.onclick=closeSide;
+ document.querySelectorAll('.ball').forEach(el=>el.onclick=ballClick);
+ fillHomeInfo();layoutBalls(true);
+}
+
 /* ===== 事件 ===== */
 /* 二次点击：第一次只做边缘高光，高光常驻不会自己消失；
    只有「第二次点的是别处」才让旧高光渐隐（时长取 armFade，默认 150ms），
@@ -586,6 +733,7 @@ function fadeArm(el){
  const st=armMap.get(el);if(!st)return;
  if(st.timer)clearTimeout(st.timer);
  st.timer=null;st.armed=false;
+ el.classList.remove('spinning');
  el.classList.add('fading');
  st.timer=setTimeout(()=>{el.classList.remove('armed','fading');armMap.delete(el);},armFade);
 }
@@ -595,7 +743,7 @@ document.addEventListener('click',e=>{
   if(st.armed&&!el.contains(e.target))fadeArm(el);
  }
 },true);
-function arm2(el,fn,ev){
+function arm2(el,fn,ev,onArm){
  if(!el||el.disabled)return;
  let st=armMap.get(el);
  if(!st){st={armed:false,timer:null};armMap.set(el,st);}
@@ -603,6 +751,7 @@ function arm2(el,fn,ev){
   if(st.timer)clearTimeout(st.timer);
   st.timer=null;st.armed=true;
   el.classList.remove('fading');el.classList.add('armed');
+  if(onArm)onArm(el);
   return;
  }
  fadeArm(el);fn(el,ev);
@@ -680,6 +829,7 @@ function navItems(){return (ME&&ME.level>=2)
 let barAnimating=false;
 function barIndex(items){const i=items.findIndex(x=>x[0]===tab);return i<0?0:i;}
 function renderBar(){
+ if(page!=='app'){const oldBar=$('#fbar');if(oldBar)oldBar.remove();return;}
  const items=navItems(),sig=items.map(x=>x[0]).join(',');
  let b=$('#fbar');
  if(b&&b.dataset.sig!==sig){b.remove();b=null;}
@@ -816,7 +966,7 @@ function patchDOM(root,html){
 }
 function paint(html,after){
  const app=$('#app');
- const v=tab+':'+sub;
+ const v=page+':'+tab+':'+sub;
  if(paintedView!==v){          /* 换页：不复用上一页的节点，杜绝内容串台 */
   paintedView=v;adminSeq++;drawnHTML='';adminDrawn='';app.dataset.drawn='';
   var ad=$('#adArea');if(ad)ad.dataset.drawn='';
@@ -834,6 +984,13 @@ function paint(html,after){
 }
 async function render(){
  setPill();
+ const isHome=(page==='home');
+ const ht=$('#hometop'),ah=$('#ahd');
+ if(ht)ht.style.display=isHome?'flex':'none';
+ if(ah)ah.style.display=isHome?'none':'flex';
+ if(isHome)fillHomeInfo();
+ if(page==='home'){paint(viewHome(),bindHome);return;}
+ if(page==='auth'){paint(viewAuth(),bindAuth);return;}
  if(ME&&ME.disabled){paint('<div class="card"><div class="msg e">账号已被禁用，请联系管理员</div></div>');return;}
  if(sub==='auth'&&tab==='me'){paint(viewAuth(),bindAuth);return;}
  if(sub==='detail'&&tab==='me'){
@@ -844,6 +1001,7 @@ async function render(){
  if(tab==='admin'&&ME&&ME.level>=2){paint(viewAdmin(),()=>{bind();loadAdmin();});return;}
  paint(tab==='take'?viewTake():viewMe(),bind);
 }
+$('#homeBtn').onclick=()=>{closeSide();page='home';render();};
 (async()=>{
  const ok=await verifyOnce();render();
  loopTimer=setTimeout(loop,nextDelay(ok));
