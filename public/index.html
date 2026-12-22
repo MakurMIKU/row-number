@@ -344,11 +344,37 @@ const LV={0:'访客',1:'普通用户',2:'管理员',3:'ROOT'};
 let ME=null,ST={open:true,notice:'',queue:[],my:null},tab='take',auth='login',sub='',poller=null;
 let page='home';   /* home=主页 / app=A板块 / auth=主页登录注册 */
 /* 版本清单唯一真源：网页端显示、下载按钮、APP 探针都读这一份 */
-const UPDATE_TXT='https://raw.githubusercontent.com/MakurMIKU/row-number/main/update.txt';
+const UPDATE_SOURCES=[
+ '/api/update',
+ 'https://raw.githubusercontent.com/MakurMIKU/row-number/main/update.txt',
+ 'https://cdn.jsdelivr.net/gh/MakurMIKU/row-number@main/update.txt',
+ 'https://fastly.jsdelivr.net/gh/MakurMIKU/row-number@main/update.txt',
+ 'https://gcore.jsdelivr.net/gh/MakurMIKU/row-number@main/update.txt',
+ 'https://testingcf.jsdelivr.net/gh/MakurMIKU/row-number@main/update.txt',
+ 'https://ghproxy.net/https://raw.githubusercontent.com/MakurMIKU/row-number/main/update.txt',
+ 'https://github.moeyy.xyz/https://raw.githubusercontent.com/MakurMIKU/row-number/main/update.txt'
+];
 let WEB_VER='',APK_URL='',UP_READY=false;   /* 清单没到之前：无版本号、无链接、不跳转 */
+function fetchOne(u){
+ return new Promise((res,rej)=>{
+  const to=setTimeout(()=>rej(new Error('timeout')),4000);
+  fetch(u+'?t='+Date.now(),{cache:'no-store'})
+   .then(r=>{if(!r.ok)throw new Error('bad');return r.text();})
+   .then(t=>{clearTimeout(to);(t&&/version\s*=/i.test(t))?res(t):rej(new Error('empty'));})
+   .catch(e=>{clearTimeout(to);rej(e);});
+ });
+}
+function fetchManifest(){
+ return new Promise(resolve=>{
+  let left=UPDATE_SOURCES.length,done=false;
+  UPDATE_SOURCES.forEach(u=>{
+   fetchOne(u).then(t=>{if(!done){done=true;resolve(t);}})
+    .catch(()=>{}).then(()=>{if(--left===0&&!done){done=true;resolve(null);}});
+  });
+ });
+}
 async function loadUpdateTxt(){
- try{const r=await fetch(UPDATE_TXT+'?t='+Date.now(),{cache:'no-store'});
-  if(!r.ok)return false;const t=await r.text(),o={};
+ try{const t=await fetchManifest();if(!t)return false;const o={};
   t.split(/\r?\n/).forEach(ln=>{const m=ln.match(/^\s*(version|url)\s*=\s*(.+?)\s*$/i);if(m)o[m[1].toLowerCase()]=m[2];});
   if(o.version)WEB_VER=o.version;
   if(o.url){APK_URL=o.url;UP_READY=true;}
