@@ -1,0 +1,2 @@
+version=2.20.15
+url=https://github.com/MakurMIKU/row-number/releases/download/latest/-2.20.15-.apk
