@@ -344,7 +344,17 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const LV={0:'访客',1:'普通用户',2:'管理员',3:'ROOT'};
 let ME=null,ST={open:true,notice:'',queue:[],my:null},tab='take',auth='login',sub='',poller=null;
 let page='home';   /* home=主页 / app=A板块 / auth=主页登录注册 */
-const APK_URL='https://www.cjkit.com/f/pq1rkdcpxx';   /* 下载球唯一后段，更新只改这里 */
+/* 版本清单唯一真源：网页端显示、下载按钮、APP 探针都读这一份 */
+const UPDATE_TXT='https://raw.githubusercontent.com/MakurMIKU/row-number/main/update.txt';
+let WEB_VER='2.20.15',APK_URL='https://www.cjkit.com/f/pq1rkdcpxx';
+async function loadUpdateTxt(){
+ try{const r=await fetch(UPDATE_TXT+'?t='+Date.now(),{cache:'no-store'});
+  if(!r.ok)return;const t=await r.text(),o={};
+  t.split(/\r?\n/).forEach(ln=>{const m=ln.match(/^\s*(version|url)\s*=\s*(.+?)\s*$/i);if(m)o[m[1].toLowerCase()]=m[2];});
+  if(o.version)WEB_VER=o.version;if(o.url)APK_URL=o.url;
+  const e=document.getElementById('fver');if(e)e.textContent=WEB_VER;
+ }catch(e){}
+}
 
 const API='/api';
 async function call(p,b){let r;
@@ -758,7 +768,7 @@ function viewHome(){
  return '<div class="balls" id="balls">'+
   '<svg class="trail" id="trail" preserveAspectRatio="none">'+[0,1,2].map(i=>`<path class="tl" data-i="${i}" d=""/>`).join('')+'</svg>'+
   BALLS.map((b,i)=>`<div class="ball" data-b="${i}">${ic(b.i)}<em>${b.n}</em></div>`).join('')+'</div>'+
-  '<div class="hfoot" id="hfoot"><span class="fdot"></span><span id="hNet">已连接</span><span class="fver">2.20.15</span></div>';
+  '<div class="hfoot" id="hfoot"><span class="fdot"></span><span id="hNet">已连接</span><span class="fver" id="fver">'+esc(WEB_VER)+'</span></div>';
 }
 /* 轨道：phi=0 为最近点（最大、最低），±120° 为远端（小、略高） */
 function orbit(phi){
@@ -983,7 +993,7 @@ async function loadAdmin(){const el=$('#adArea');if(!el)return;
    扁平节点 + 两栏排布；同级按创建时间升序，左→右、上→下；分区可无限嵌套。
    管理员的加号/垃圾桶/笔记本只在有权限时出现；文本项目类似文件夹里的 txt。 */
 let BOARD={nodes:[],can:false,ready:false,stale:false},bcur='',btxt=null,bEdit=false,bDraft='';
-function bCan(){return !!(BOARD.can&&ME&&ME.level>=2);}
+function bCan(){return !!(ME&&!ME.disabled&&ME.level>=2);}
 function bNode(id){return BOARD.nodes.find(n=>n.id===id)||null;}
 function bChildren(p){return BOARD.nodes.filter(n=>n.parent===p);}
 function bPath(id){const out=[];let cur=id,g=0;
@@ -1155,9 +1165,9 @@ function hideNetDown(){netDown=false;netTip('');pillState('ok');}
 async function bootSilent(){const cache=loadMe();if(cache&&!ME)ME=cache;
  try{const j=await call('/status');ST=Object.assign({},ST,j,{__net:1});
   const srv=(j&&j.auth&&j.auth.user)?j.auth:null;
-  if(!srv){if(ME){ME=null;saveMe();render();}return true;}
+  if(!srv){if(ME){ME=null;saveMe();BOARD.can=false;BOARD.stale=true;render();}return true;}
   const same=ME&&ME.user===srv.user&&ME.level===srv.level&&ME.isRoot===srv.isRoot&&ME.disabled===srv.disabled&&(ME.ver||1)===(srv.ver||1);
-  if(!same){ME=srv;saveMe();render();}
+  if(!same){ME=srv;saveMe();BOARD.stale=true;render();}
   return true;
  }catch(e){return false;}}
 /* 基线 5s 验证一次；连续 2 次失败才切换画面。
@@ -1269,7 +1279,7 @@ async function render(){
 $('#homeBtn').onclick=()=>{closeSide();page='home';render();};
 window.addEventListener('resize',alignFixed);
 (async()=>{
- const ok=await verifyOnce();render();
+ const ok=await verifyOnce();render();loadUpdateTxt();
  loopTimer=setTimeout(loop,nextDelay(ok));
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){clearTimeout(loopTimer);loop();}});})();
 </script></body></html>
