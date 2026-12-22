@@ -256,6 +256,37 @@ input[type=range]::-moz-range-thumb{width:17px;height:17px;border-radius:50%;bac
 .homebtn{width:34px;height:34px;flex:none;border-radius:50%;border:1px solid var(--line);
  background:var(--card);color:var(--priL);display:grid;place-items:center;cursor:pointer}
 .homebtn .ic{width:18px;height:18px}
+/* ===== 公告板：两栏、面包屑、右下角操作 ===== */
+.bcrumb{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14px;font-weight:700}
+.bcrumb button{border:0;background:transparent;color:var(--priL);font:700 14px inherit;padding:2px 1px;cursor:pointer}
+.bcrumb span.sep{color:var(--sub);font-weight:400}
+.bcrumb em{font-style:normal;color:var(--txt)}
+.bgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.bitem{position:relative;min-height:92px;padding:13px 12px 12px;border:1px solid var(--line);border-radius:14px;
+ background:var(--card2);display:flex;flex-direction:column;gap:6px;cursor:pointer;transition:border-color .2s,transform .15s,background .2s}
+.bitem:active{transform:scale(.97)}
+.bitem:hover{border-color:var(--pri)}
+.bitem .bic{width:26px;height:26px;stroke:var(--priL)}
+.bitem.dir .bic{stroke:var(--gold)}
+.bname{font-size:13.5px;font-weight:700;line-height:1.4;word-break:break-all;padding-right:22px}
+.bmeta{font-size:10.5px;color:var(--sub);margin-top:auto}
+.bdel{position:absolute;right:7px;bottom:7px;width:27px;height:27px;display:flex;align-items:center;justify-content:center;
+ border:1px solid rgba(255,90,110,.3);border-radius:9px;background:rgba(255,90,110,.08);color:#ff98a6;cursor:pointer;padding:0}
+.bdel .ic{width:14px;height:14px}
+.badd{min-height:92px;border:1px dashed rgba(57,197,187,.5);border-radius:14px;background:rgba(57,197,187,.05);
+ color:var(--priL);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:.2s}
+.badd:active{transform:scale(.97)}.badd:hover{background:rgba(57,197,187,.12)}
+.badd .ic{width:26px;height:26px}
+.btext{white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.75;color:var(--txt);margin:0;font-family:inherit}
+.bempty{color:var(--sub);font-size:13px}
+textarea.bedit{width:100%;min-height:230px;padding:13px 14px;border-radius:12px;border:1px solid var(--line);
+ background:#0c181a;color:var(--txt);font-size:15px;line-height:1.7;outline:none;font-family:inherit;resize:vertical}
+textarea.bedit:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(57,197,187,.14)}
+.bfab{position:fixed;right:18px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:6;display:flex;gap:9px}
+.bfab button{width:46px;height:46px;border-radius:15px;border:1px solid var(--line);background:var(--card);
+ color:var(--priL);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 6px 22px rgba(0,0,0,.45);padding:0}
+.bfab button:active{transform:scale(.94)}.bfab button.done{border-color:var(--pri);background:var(--pri);color:#04201f}
+.bfab .ic{width:21px;height:21px}
 </style></head><body>
 <div id="offlineBar" style="display:none;position:fixed;top:0;left:var(--cl,0px);right:auto;width:var(--cw,100%);z-index:98;background:#c0392b;color:#fff;font-size:12px;text-align:center;padding:6px 10px"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 17.5a4 4 0 0 1 .3-8A6 6 0 0 1 18 10a3.5 3.5 0 0 1 .4 7.5H6.5Z"/><path d="M3.5 3.5 20.5 20.5"/></svg> 网络已断开 · 当前为本地界面，操作暂不可用</div>
 <div class="hd" id="ahd" style="display:none"><button class="homebtn" id="homeBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 3.5 20.5 11"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-6h4v6"/></svg></button><div class="logo"><i><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a3 3 0 0 0 0 6v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a3 3 0 0 0 0-6Z"/><path d="M12 5v2M12 10v1M12 13v1M12 18v2"/></svg></i> 取号排队</div><span class="pill off" id="pill"><b></b><span>连接中…</span></span></div>
@@ -300,7 +331,11 @@ const ICON={
  warn:'<path d="M12 4 2.5 20h19L12 4Z"/><path d="M12 10v4M12 17h.01"/>',
  gear:'<g class="gTeeth"><path d="M10.54 5.67 L10.79 3.38 L13.21 3.38 L13.46 5.67 L14.95 6.21 L16.61 4.62 L18.47 6.18 L17.19 8.09 L17.98 9.46 L20.27 9.31 L20.69 11.70 L18.49 12.34 L18.22 13.90 L20.07 15.26 L18.86 17.36 L16.75 16.43 L15.54 17.45 L16.08 19.68 L13.81 20.51 L12.79 18.45 L11.21 18.45 L10.19 20.51 L7.92 19.68 L8.46 17.45 L7.25 16.43 L5.14 17.36 L3.93 15.26 L5.78 13.90 L5.51 12.34 L3.31 11.70 L3.73 9.31 L6.02 9.46 L6.81 8.09 L5.53 6.18 L7.39 4.62 L9.05 6.21 Z"/></g><circle class="gHole" cx="12" cy="12" r="2.6"/>',
  home:'<path d="M3.5 11 12 3.5 20.5 11"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-6h4v6"/>',
- download:'<path d="M12 3v12M7.5 10.5 12 15l4.5-4.5"/><path d="M4 18v2.5h16V18"/>'
+ download:'<path d="M12 3v12M7.5 10.5 12 15l4.5-4.5"/><path d="M4 18v2.5h16V18"/>',
+ folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/><path d="M3 11h18"/>',
+ note:'<path d="M5 3h10l4 4v14H5V3Z"/><path d="M15 3v4h4"/><path d="M8 11h8M8 15h8M8 19h5"/>',
+ undo:'<path d="M3 10h10a5 5 0 0 1 0 10h-3"/><path d="M7 6 3 10l4 4"/>',
+ back:'<path d="M15 5l-7 7 7 7"/>',
 };
 function ic(n,cls){return `<svg class="ic${cls?' '+cls:''}" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]||''}</svg>`;}
 
@@ -309,7 +344,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const LV={0:'访客',1:'普通用户',2:'管理员',3:'ROOT'};
 let ME=null,ST={open:true,notice:'',queue:[],my:null},tab='take',auth='login',sub='',poller=null;
 let page='home';   /* home=主页 / app=A板块 / auth=主页登录注册 */
-const APK_URL='https://www.cjkit.com/f/a9pp4mm7it';   /* 下载球唯一后段，更新只改这里 */
+const APK_URL='https://www.cjkit.com/f/pq1rkdcpxx';   /* 下载球唯一后段，更新只改这里 */
 
 const API='/api';
 async function call(p,b){let r;
@@ -933,6 +968,7 @@ function bind(){
  on('[data-reissue]',async b=>{const j=await call('/admin/rekey',{user:b.dataset.reissue});
   modal(`<h3>${ic('check')} 新秘钥</h3><div class="uv"><code style="font-size:16px">${esc(j.key.code)}</code><button class="mini" data-copy="${esc(j.key.code)}">复制</button></div><button class="btn ghost" id="cNo" style="margin-top:14px">关闭</button>`);$('#cNo').onclick=closeModal;on('[data-copy]',b=>copy(b.dataset.copy));loadAdmin();});
  on('[data-delkey]',async b=>{await call('/admin/delkey',{id:b.dataset.delkey});toast('已删除');loadAdmin();});
+ bindBoard();
 }
 let adminDrawn='',adminSeq=0,paintedView='';
 async function loadAdmin(){const el=$('#adArea');if(!el)return;
@@ -943,10 +979,107 @@ async function loadAdmin(){const el=$('#adArea');if(!el)return;
   patchDOM(el,h);el.dataset.drawn='1';adminDrawn=h;bind();}
  catch(e){el.innerHTML=`<div class="msg e">${esc(e.message)}</div>`;}}
 
+/* ===================== 公告板 =====================
+   扁平节点 + 两栏排布；同级按创建时间升序，左→右、上→下；分区可无限嵌套。
+   管理员的加号/垃圾桶/笔记本只在有权限时出现；文本项目类似文件夹里的 txt。 */
+let BOARD={nodes:[],can:false,ready:false,stale:false},bcur='',btxt=null,bEdit=false,bDraft='';
+function bCan(){return !!(BOARD.can&&ME&&ME.level>=2);}
+function bNode(id){return BOARD.nodes.find(n=>n.id===id)||null;}
+function bChildren(p){return BOARD.nodes.filter(n=>n.parent===p);}
+function bPath(id){const out=[];let cur=id,g=0;
+ while(cur&&g++<50){const n=bNode(cur);if(!n)break;out.unshift(n);cur=n.parent;}return out;}
+async function loadBoard(){
+ BOARD.stale=false;
+ try{const j=await call('/board');BOARD.nodes=j.nodes||[];BOARD.can=!!j.can;BOARD.ready=true;}
+ catch(e){BOARD.ready=true;toast(e.message,'e');}
+ if(tab==='board')render();
+}
+function bCrumbs(leaf){
+ const chain=bPath(bcur);let h='<div class="bcrumb"><button data-bcrumb="">公告</button>';
+ chain.forEach(n=>{h+='<span class="sep">/</span><button data-bcrumb="'+esc(n.id)+'">'+esc(n.name)+'</button>';});
+ if(leaf)h+='<span class="sep">/</span><em>'+esc(leaf)+'</em>';
+ return h+'</div>';
+}
+function bitemHTML(n){
+ return `<div class="bitem ${n.kind}" data-bopen="${esc(n.id)}">${ic(n.kind==='dir'?'folder':'note','bic')}
+  <div class="bname">${esc(n.name)}</div><div class="bmeta">${fmt(n.at)}</div>
+  ${bCan()?`<button class="bdel" data-bdel="${esc(n.id)}" aria-label="删除">${ic('trash')}</button>`:''}</div>`;
+}
+function viewBoard(){
+ const head='<div class="card" id="bdHead">'+(BOARD.ready?bCrumbs():'<div class="muted">公告</div>')+'</div>';
+ let grid='';
+ if(BOARD.ready){
+  const list=bChildren(bcur);
+  grid=list.map(bitemHTML).join('');
+  if(bCan())grid+='<button class="badd" id="bdPlus">'+ic('plus')+'</button>';
+  if(!list.length&&!bCan())grid='<div class="bempty" style="padding:16px 4px">暂无内容</div>';
+ }
+ return head+'<div class="card" id="bdGrid"><div class="bgrid">'+grid+'</div></div>';
+}
+function viewBText(){
+ const n=bNode(btxt);
+ const head='<div class="card" id="btHead">'+(BOARD.ready?bCrumbs(n?n.name:''):'<div class="muted">公告</div>')+'</div>';
+ if(!BOARD.ready)return head+'<div class="card" id="btBody"></div>';
+ if(!n)return head+'<div class="card" id="btBody"><div class="bempty">项目不存在</div></div>';
+ const body=bEdit?`<textarea class="bedit" id="btArea" placeholder="请输入内容">${esc(bDraft)}</textarea>`
+  :(n.text?`<pre class="btext">${esc(n.text)}</pre>`:'<div class="bempty">暂无内容</div>');
+ const fab=!bCan()?'':(bEdit
+  ? `<div class="bfab"><button id="btUndo" title="撤回">${ic('undo')}</button><button class="done" id="btDone" title="完成">${ic('check')}</button></div>`
+  : `<div class="bfab"><button id="btNote" title="编辑">${ic('note')}</button></div>`);
+ return head+'<div class="card" id="btBody">'+body+'</div>'+fab;
+}
+/* 单击即执行，但保留本体的 armed 高光 → 渐隐反馈，不要求点两下 */
+function bOn(sel,fn){
+ document.querySelectorAll(sel).forEach(el=>el.onclick=ev=>{
+  const t=ev.target.closest(sel);if(!t||t.disabled)return;
+  t.classList.remove('fading');t.classList.add('armed');
+  if(!armMap.has(t))armMap.set(t,{armed:true,timer:null});
+  fadeArm(t);fn(t,ev);
+ });
+}
+function bdAddDlg(){
+ const cur=bcur?bNode(bcur):null;
+ modal(`<h3>新增</h3><div class="muted">在「${esc(cur?cur.name:'公告')}」中创建</div>
+  <button class="btn g" id="baDir">创建分区</button><button class="btn ghost" id="baTxt">新增文本项目</button>
+  <button class="btn ghost" id="baNo">取消</button>`);
+ $('#baNo').onclick=closeModal;$('#baDir').onclick=()=>bdNameDlg('dir');$('#baTxt').onclick=()=>bdNameDlg('txt');
+}
+function bdNameDlg(kind){
+ modal(`<h3>请输入名称</h3><input id="baName" maxlength="40" placeholder="${kind==='dir'?'分区名称':'文本项目名称'}">
+  <div class="row"><button class="btn ghost" id="baNo">取消</button><button class="btn g" id="baYes">确认</button></div>`);
+ const inp=$('#baName');inp.focus();$('#baNo').onclick=closeModal;
+ $('#baYes').onclick=async e=>{const b=e.currentTarget,v=inp.value.trim();if(!v)return toast('请输入名称','w');
+  b.disabled=true;try{await call('/board/add',{parent:bcur,kind,name:v});closeModal();await loadBoard();toast('已创建');}
+  catch(err){toast(err.message,'e');b.disabled=false;}};
+ inp.onkeydown=e=>{if(e.key==='Enter')$('#baYes').click();};
+}
+function bdNormalize(){
+ if(bcur&&!bNode(bcur))bcur='';               /* 路径失效退回公告主页 */
+ if(btxt&&!bNode(btxt)){btxt=null;bEdit=false;sub='';}
+}
+function bdDelDlg(id){
+ const n=bNode(id);if(!n)return;
+ confirmBox('删除','是否删除该'+(n.kind==='dir'?'分区':'文本项目')+'？',async()=>{
+  await call('/board/del',{id});await loadBoard();bdNormalize();render();toast('已删除');},true);
+}
+function bindBoard(){
+ bOn('[data-bcrumb]',b=>{bcur=b.dataset.bcrumb;sub='';btxt=null;bEdit=false;render();});
+ bOn('[data-bopen]',b=>{const n=bNode(b.dataset.bopen);if(!n)return;
+  if(n.kind==='dir'){bcur=n.id;sub='';render();}
+  else{btxt=n.id;bDraft=n.text||'';bEdit=false;sub='btxt';render();}});
+ bOn('[data-bdel]',(b,ev)=>{ev.stopPropagation();bdDelDlg(b.dataset.bdel);});
+ bOn('#bdPlus',bdAddDlg);
+ bOn('#btNote',()=>{const n=bNode(btxt);if(!n)return;bEdit=true;bDraft=n.text||'';render();});
+ bOn('#btUndo',()=>{bEdit=false;bDraft='';render();});
+ bOn('#btDone',async b=>{b.disabled=true;try{await call('/board/save',{id:btxt,text:bDraft});bEdit=false;await loadBoard();toast('已保存');}
+  catch(e){toast(e.message,'e');b.disabled=false;}});
+ const ta=$('#btArea');if(ta){ta.oninput=e=>{bDraft=e.target.value;};}
+}
+
 /* ===== 底部导航：胶囊指示器 + 逐站平移动画 ===== */
 function navItems(){return (ME&&ME.level>=2)
- ?[['take','ticket','取号'],['admin','sliders','管理'],['me','user','我的']]
- :[['take','ticket','取号'],['me','user','我的']];}
+ ?[['take','ticket','取号'],['board','megaphone','公告'],['admin','sliders','管理'],['me','user','我的']]
+ :[['take','ticket','取号'],['board','megaphone','公告'],['me','user','我的']];}
 let barAnimating=false;
 function barIndex(items){const i=items.findIndex(x=>x[0]===tab);return i<0?0:i;}
 function renderBar(){
@@ -1127,6 +1260,10 @@ async function render(){
   return;
  }
  if(tab==='admin'&&ME&&ME.level>=2){paint(viewAdmin(),()=>{bind();loadAdmin();});return;}
+ if(tab==='board'){
+  if(BOARD.stale||!BOARD.ready){BOARD.stale=false;loadBoard();}
+  paint(sub==='btxt'?viewBText():viewBoard(),bind);return;
+ }
  paint(tab==='take'?viewTake():viewMe(),bind);
 }
 $('#homeBtn').onclick=()=>{closeSide();page='home';render();};
