@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>取号排队</title>
 <meta name="theme-color" content="#0a1113">
-<meta name="app-version" content="2.18.3">
+<meta name="app-version" content="2.20.15">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="取号">
@@ -309,7 +309,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const LV={0:'访客',1:'普通用户',2:'管理员',3:'ROOT'};
 let ME=null,ST={open:true,notice:'',queue:[],my:null},tab='take',auth='login',sub='',poller=null;
 let page='home';   /* home=主页 / app=A板块 / auth=主页登录注册 */
-const APK_URL='https://www.cjkit.com/f/80uoaexwyb';   /* 下载球唯一后段，更新只改这里 */
+const APK_URL='https://www.cjkit.com/f/uqz2r2od6p';   /* 下载球唯一后段，更新只改这里 */
 
 const API='/api';
 async function call(p,b){let r;
@@ -723,7 +723,7 @@ function viewHome(){
  return '<div class="balls" id="balls">'+
   '<svg class="trail" id="trail" preserveAspectRatio="none">'+[0,1,2].map(i=>`<path class="tl" data-i="${i}" d=""/>`).join('')+'</svg>'+
   BALLS.map((b,i)=>`<div class="ball" data-b="${i}">${ic(b.i)}<em>${b.n}</em></div>`).join('')+'</div>'+
-  '<div class="hfoot" id="hfoot"><span class="fdot"></span><span id="hNet">已连接</span><span class="fver">2.18.3</span></div>';
+  '<div class="hfoot" id="hfoot"><span class="fdot"></span><span id="hNet">已连接</span><span class="fver">2.20.15</span></div>';
 }
 /* 轨道：phi=0 为最近点（最大、最低），±120° 为远端（小、略高） */
 function orbit(phi){
