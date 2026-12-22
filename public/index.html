@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>取号排队</title>
 <meta name="theme-color" content="#0a1113">
-<meta name="app-version" content="2.18.2">
+<meta name="app-version" content="2.18.3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="取号">
@@ -238,10 +238,15 @@ input[type=range]::-moz-range-thumb{width:17px;height:17px;border-radius:50%;bac
 .ball em{font-style:normal;font-size:14px;font-weight:700;letter-spacing:.5px}
 .ball.p0{filter:none}
 .ball.ps{filter:brightness(.8) saturate(1.05)}
-.pt{position:absolute;width:3px;height:3px;margin:-1.5px 0 0 -1.5px;border-radius:50%;
- background:var(--priL);box-shadow:0 0 7px var(--pri);pointer-events:none;z-index:1;opacity:.9;
- animation:ptFly .3s var(--ease) forwards}
-@keyframes ptFly{to{opacity:0;transform:translate(var(--px,0),var(--py,0)) scale(.25)}}
+.pt{position:absolute;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;
+ background:#c9fff7;box-shadow:0 0 10px var(--priL),0 0 18px var(--pri);pointer-events:none;z-index:2;opacity:1;
+ animation:ptFly .55s var(--ease) forwards}
+@keyframes ptFly{to{opacity:0;transform:translate(var(--px,0),var(--py,0)) scale(.3)}}
+/* 运动轨迹：只在旋转时出现，结束后 0.6s 渐隐，不是常驻框 */
+.trail{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;overflow:visible;opacity:1}
+.trail .tl{fill:none;stroke:var(--priL);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;
+ opacity:.5;filter:drop-shadow(0 0 5px var(--pri))}
+.trail.fade{opacity:0;transition:opacity .6s var(--ease)}
 /* 底部轻量状态行：只读，不参与双击 */
 .hfoot{display:flex;align-items:center;justify-content:center;gap:8px;position:relative;z-index:1;
  padding:8px 0 calc(env(safe-area-inset-bottom) + 18px);font-size:11.5px;color:var(--sub);letter-spacing:.5px}
@@ -715,8 +720,10 @@ const TAU=Math.PI*2;
 let ballRot=0,ballAnimating=false,sideOpen=false;
 const LVN=()=>LV[ME?ME.level:0];
 function viewHome(){
- return '<div class="balls" id="balls">'+BALLS.map((b,i)=>`<div class="ball" data-b="${i}">${ic(b.i)}<em>${b.n}</em></div>`).join('')+'</div>'+
-  '<div class="hfoot" id="hfoot"><span class="fdot"></span><span id="hNet">已连接</span><span class="fver">2.18.2</span></div>';
+ return '<div class="balls" id="balls">'+
+  '<svg class="trail" id="trail" preserveAspectRatio="none">'+[0,1,2].map(i=>`<path class="tl" data-i="${i}" d=""/>`).join('')+'</svg>'+
+  BALLS.map((b,i)=>`<div class="ball" data-b="${i}">${ic(b.i)}<em>${b.n}</em></div>`).join('')+'</div>'+
+  '<div class="hfoot" id="hfoot"><span class="fdot"></span><span id="hNet">已连接</span><span class="fver">2.18.3</span></div>';
 }
 /* 轨道：phi=0 为最近点（最大、最低），±120° 为远端（小、略高） */
 function orbit(phi){
@@ -746,16 +753,27 @@ function spawnPt(o,dx,dy){
  const e=document.createElement('i');e.className='pt';
  e.style.left=(Number(c.dataset.w||320)/2+o.x)+'px';
  e.style.top=(Number(c.dataset.h||300)/2+o.y)+'px';
- e.style.setProperty('--px',(dx/len*16)+'px');
- e.style.setProperty('--py',(dy/len*16)+'px');
+ e.style.setProperty('--px',(dx/len*22)+'px');
+ e.style.setProperty('--py',(dy/len*22)+'px');
  c.appendChild(e);
- setTimeout(()=>e.remove(),320);
+ setTimeout(()=>e.remove(),560);
 }
-function easeKick(t){const c1=1.9,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2);}
+function easeKick(t){const c1=1.35,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2);}
+let trailSeq=0;
+function drawTrail(c,pts){
+ const paths=c.querySelectorAll('.tl');
+ pts.forEach((arr,i)=>{
+  if(arr.length<2)return;
+  paths[i].setAttribute('d','M'+arr.map(q=>q[0].toFixed(1)+' '+q[1].toFixed(1)).join(' L'));
+ });
+}
 function rotateBalls(delta){
  if(ballAnimating)return;
  ballAnimating=true;
- const start=ballRot,DUR=400,raf=window.requestAnimationFrame||(cb=>setTimeout(cb,16));
+ const start=ballRot,DUR=560,raf=window.requestAnimationFrame||(cb=>setTimeout(cb,16));
+ const tr=$('#trail');const seq=++trailSeq;
+ if(tr)tr.classList.remove('fade');
+ const pts=[[],[],[]];
  let prev=[0,1,2].map(i=>orbAt(i,start)),t0=0;
  const step=ts=>{
   if(page!=='home'){ballAnimating=false;return;}   /* 旋转中切页不留下残影 */
@@ -763,17 +781,26 @@ function rotateBalls(delta){
   const p=Math.min(1,(ts-t0)/DUR),rot=start+delta*easeKick(p);
   applyBalls(rot);
   const cur=[0,1,2].map(i=>orbAt(i,rot));
-  cur.forEach((o,i)=>spawnPt(o,prev[i].x-o.x,prev[i].y-o.y));
+  const c=$('#balls'),W=Number(c&&c.dataset.w||320),H=Number(c&&c.dataset.h||330);
+  cur.forEach((o,i)=>{
+   pts[i].push([W/2+o.x,H/2+o.y]);
+   spawnPt(o,prev[i].x-o.x,prev[i].y-o.y);
+  });
+  if(tr)drawTrail(tr,pts);
   prev=cur;
   if(p<1)raf(step);
-  else{ballRot=(start+delta+3)%3;applyBalls(ballRot);ballAnimating=false;}
+  else{
+   ballRot=(start+delta+3)%3;applyBalls(ballRot);ballAnimating=false;
+   if(tr)tr.classList.add('fade');
+   setTimeout(()=>{if(seq!==trailSeq||!tr)return;tr.querySelectorAll('.tl').forEach(q=>q.setAttribute('d',''));},620);
+  }
  };
  raf(step);
 }
 function ballClick(ev){
  if(ballAnimating)return;                       /* 动画播放中操作无反馈 */
  const el=ev.currentTarget,i=Number(el.dataset.b),p=ballPos(i);
- if(p!==0){rotateBalls(p===1?1:2);return;}       /* 点右球右转、点左球左转，三球沿弧线同步 */
+ if(p!==0){rotateBalls(p===1?1:-1);return;}       /* 右球顺时针、左球逆时针，方向对称 */
  arm2(el,()=>runBall(BALLS[i].k),ev);           /* 中间球：一次高亮、两次才运行 */
 }
 function runBall(k){
