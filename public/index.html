@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>取号排队</title>
 <meta name="theme-color" content="#0a1113">
-<meta name="app-version" content="2.18.1">
+<meta name="app-version" content="2.18.2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="取号">
@@ -13,8 +13,25 @@
 body{background:var(--bg);color:var(--txt);font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;padding:env(safe-area-inset-top) 14px calc(env(safe-area-inset-bottom) + 16px);max-width:720px;margin:0 auto;min-height:100vh;transition:padding .3s var(--ease)}
 body.withbar{padding-bottom:calc(env(safe-area-inset-bottom) + 78px)}
 body.netoff{padding-top:calc(env(safe-area-inset-top) + 32px)}
-body.home:after{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(420px 300px at 20% 75%,rgba(77,140,255,.08),transparent 70%),radial-gradient(380px 280px at 85% 30%,rgba(57,197,187,.1),transparent 70%);animation:ambDrift 12s ease-in-out infinite alternate}
-@keyframes ambDrift{from{opacity:.55;transform:translate3d(-8px,0,0)}to{opacity:1;transform:translate3d(10px,-6px,0)}}
+body.home:after{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+ background:
+ radial-gradient(460px 380px at 16% 80%,rgba(77,140,255,.13),transparent 70%),
+ radial-gradient(540px 440px at 86% 20%,rgba(57,197,187,.14),transparent 68%),
+ radial-gradient(320px 320px at 50% 56%,rgba(57,197,187,.07),transparent 72%),
+ radial-gradient(1px 1px at 12% 22%,rgba(234,247,246,.55) 99%,transparent),
+ radial-gradient(1px 1px at 27% 14%,rgba(127,230,220,.45) 99%,transparent),
+ radial-gradient(1px 1px at 41% 31%,rgba(234,247,246,.4) 99%,transparent),
+ radial-gradient(1px 1px at 63% 12%,rgba(127,230,220,.5) 99%,transparent),
+ radial-gradient(1px 1px at 78% 36%,rgba(234,247,246,.35) 99%,transparent),
+ radial-gradient(1px 1px at 89% 62%,rgba(127,230,220,.45) 99%,transparent),
+ radial-gradient(1px 1px at 8% 66%,rgba(234,247,246,.4) 99%,transparent),
+ radial-gradient(1px 1px at 33% 84%,rgba(127,230,220,.38) 99%,transparent),
+ radial-gradient(1px 1px at 71% 88%,rgba(234,247,246,.42) 99%,transparent),
+ radial-gradient(1px 1px at 54% 8%,rgba(234,247,246,.3) 99%,transparent),
+ radial-gradient(1px 1px at 94% 16%,rgba(234,247,246,.35) 99%,transparent),
+ radial-gradient(1px 1px at 18% 48%,rgba(127,230,220,.3) 99%,transparent);
+ animation:ambDrift 12s ease-in-out infinite alternate}
+@keyframes ambDrift{from{opacity:.6;transform:translate3d(-8px,0,0)}to{opacity:1;transform:translate3d(10px,-6px,0)}}
 body:before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(680px 340px at 15% -8%,rgba(57,197,187,.16),transparent 60%),radial-gradient(520px 300px at 100% 8%,rgba(32,156,148,.12),transparent 60%)}
 .hd{display:flex;align-items:center;justify-content:flex-start;gap:10px;padding:18px 2px 12px;position:relative;z-index:1}
 .hd .pill{margin-left:auto}
@@ -165,16 +182,19 @@ input[type=range]::-moz-range-thumb{width:17px;height:17px;border-radius:50%;bac
  background:conic-gradient(from var(--pillAng),transparent 0 55%,var(--pri) 72%,#4d8cff 84%,#fff 94%,transparent 100%);
  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;
- animation:pillEdge 3.2s linear infinite}
+ animation:pillEdge 2s linear infinite}
 .morb b{font-size:21px;font-weight:900;letter-spacing:-1px;
  background:linear-gradient(115deg,#39C5BB,#4d8cff,#fff,#39C5BB);background-size:300% 300%;
- -webkit-background-clip:text;background-clip:text;color:transparent;animation:mFlow 4.5s ease infinite}
+ -webkit-background-clip:text;background-clip:text;color:transparent;animation:mFlow 3s ease infinite}
 @keyframes mFlow{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
 .htxt{flex:1;min-width:0;font-size:14px;font-weight:700;white-space:normal;overflow-wrap:break-word;word-break:break-word;line-height:1.4}
 .htxt span{color:var(--sub);font-weight:600;font-size:12.5px;margin-left:9px}
 .gearb{width:42px;height:42px;flex:none;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--priL);display:grid;place-items:center;cursor:pointer;transition:.25s}
 .gearb .ic{width:22px;height:22px}
-.gearb.spinning .ic{animation:gearSpin 2.2s linear infinite}
+.gTeeth{transform-box:fill-box;transform-origin:center}
+.gHole{opacity:.85}
+.gearb.spinning .gTeeth{animation:gearKick .26s var(--ease) both,gearSpin 1.1s linear .26s infinite}
+@keyframes gearKick{from{transform:rotate(-32deg) scale(.9)}to{transform:rotate(0) scale(1)}}
 @keyframes gearSpin{to{transform:rotate(360deg)}}
 /* 右状态栏：右:左 = 0.382:0.618，按内容区宽度换算 */
 #sideDim{position:fixed;inset:0;z-index:19;background:rgba(4,9,10,.42);opacity:0;pointer-events:none;transition:opacity .38s var(--ease)}
@@ -191,29 +211,43 @@ input[type=range]::-moz-range-thumb{width:17px;height:17px;border-radius:50%;bac
 .srow b.lv{color:var(--priL);font-size:19px}
 #side .sbtn{width:100%;margin-top:6px;padding:11px 4px;border:0;border-radius:12px;
  background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff;font:700 13px inherit;cursor:pointer}
-/* 三球：沿透视椭圆轨道排布，中间最近最大最低、两侧远小略高 */
-.balls{position:relative;height:300px;margin:22px 0 10px;border-radius:20px;
- border:1px solid var(--line);
- background:radial-gradient(120% 80% at 50% 62%,rgba(57,197,187,.09),transparent 70%),var(--card)}
-.balls::before{content:'';position:absolute;left:50%;top:56%;width:74%;height:46%;
- transform:translate(-50%,-50%);border:1px dashed rgba(57,197,187,.18);border-radius:50%;
- pointer-events:none;animation:orbPulse 6s ease-in-out infinite}
-@keyframes orbPulse{0%,100%{opacity:.5;transform:translate(-50%,-50%) scale(1)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.03)}}
-.ball{position:absolute;left:50%;top:50%;width:150px;height:150px;margin:0;border-radius:50%;
+/* 三球：无盒、无轮廓线，靠柔辉与内发光成形；中间最近最大最低、两侧远小略高 */
+.balls{position:relative;height:330px;margin:26px 0 4px;border:0;background:transparent}
+.balls::before{content:'';position:absolute;left:50%;top:56%;width:88%;height:54%;
+ transform:translate(-50%,-50%);border:0;border-radius:50%;
+ background:radial-gradient(ellipse at center,transparent 50%,rgba(57,197,187,.075) 68%,transparent 80%);
+ filter:blur(10px);pointer-events:none;animation:orbPulse 3.5s ease-in-out infinite}
+@keyframes orbPulse{0%,100%{opacity:.55;transform:translate(-50%,-50%) scale(1)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.04)}}
+.balls::after{content:'';position:absolute;left:50%;bottom:4%;width:80%;height:76px;
+ transform:translateX(-50%);border-radius:50%;
+ background:radial-gradient(ellipse at center,rgba(57,197,187,.15),transparent 70%);
+ filter:blur(16px);pointer-events:none;z-index:0}
+.ball{position:absolute;left:50%;top:50%;width:150px;height:150px;margin:0;border-radius:50%;border:0;
  transform:translate(-50%,-50%);
- border:1px solid rgba(57,197,187,.45);
- background:radial-gradient(circle at 34% 28%,#1c4a4a,#102326 72%);
- box-shadow:0 14px 40px rgba(0,0,0,.45),inset 0 0 26px rgba(57,197,187,.12);
+ background:radial-gradient(circle at 34% 26%,#215352,#0d2023 72%);
+ box-shadow:0 20px 46px rgba(0,0,0,.5),0 0 30px rgba(57,197,187,.13),
+  inset 0 0 34px rgba(57,197,187,.16),inset 0 2px 20px rgba(127,230,220,.07);
  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
  cursor:pointer;user-select:none;will-change:transform,opacity}
+.ball.p0::after{content:'';position:absolute;inset:0;border-radius:50%;padding:1.5px;
+ background:conic-gradient(from var(--pillAng),transparent 0 55%,var(--priL) 80%,#fff 90%,transparent 100%);
+ -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+ mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;
+ pointer-events:none;animation:pillEdge 2s linear infinite}
 .ball .ic{width:34px;height:34px;stroke:var(--priL)}
 .ball em{font-style:normal;font-size:14px;font-weight:700;letter-spacing:.5px}
 .ball.p0{filter:none}
-.ball.ps{filter:saturate(.82)}
-.pt{position:absolute;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;
- background:var(--priL);box-shadow:0 0 8px var(--pri);pointer-events:none;z-index:1;opacity:.85;
- animation:ptFly .62s var(--ease) forwards}
-@keyframes ptFly{to{opacity:0;transform:translate(var(--px,0),var(--py,0)) scale(.3)}}
+.ball.ps{filter:brightness(.8) saturate(1.05)}
+.pt{position:absolute;width:3px;height:3px;margin:-1.5px 0 0 -1.5px;border-radius:50%;
+ background:var(--priL);box-shadow:0 0 7px var(--pri);pointer-events:none;z-index:1;opacity:.9;
+ animation:ptFly .3s var(--ease) forwards}
+@keyframes ptFly{to{opacity:0;transform:translate(var(--px,0),var(--py,0)) scale(.25)}}
+/* 底部轻量状态行：只读，不参与双击 */
+.hfoot{display:flex;align-items:center;justify-content:center;gap:8px;position:relative;z-index:1;
+ padding:8px 0 calc(env(safe-area-inset-bottom) + 18px);font-size:11.5px;color:var(--sub);letter-spacing:.5px}
+.hfoot .fdot{width:6px;height:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok);transition:.25s}
+.hfoot .fver{margin-left:12px;opacity:.72;font-variant-numeric:tabular-nums}
+.hfoot.down .fdot{background:var(--bad);box-shadow:0 0 8px var(--bad)}
 .homebtn{width:34px;height:34px;flex:none;border-radius:50%;border:1px solid var(--line);
  background:var(--card);color:var(--priL);display:grid;place-items:center;cursor:pointer}
 .homebtn .ic{width:18px;height:18px}
@@ -223,7 +257,7 @@ input[type=range]::-moz-range-thumb{width:17px;height:17px;border-radius:50%;bac
 <div class="hometop" id="hometop">
  <div class="morb"><b>M</b></div>
  <div class="htxt" id="hUser"></div>
- <button class="gearb" id="gearBtn" aria-label="设置"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg></button>
+ <button class="gearb" id="gearBtn" aria-label="设置"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g class="gTeeth"><path d="M10.54 5.67 L10.79 3.38 L13.21 3.38 L13.46 5.67 L14.95 6.21 L16.61 4.62 L18.47 6.18 L17.19 8.09 L17.98 9.46 L20.27 9.31 L20.69 11.70 L18.49 12.34 L18.22 13.90 L20.07 15.26 L18.86 17.36 L16.75 16.43 L15.54 17.45 L16.08 19.68 L13.81 20.51 L12.79 18.45 L11.21 18.45 L10.19 20.51 L7.92 19.68 L8.46 17.45 L7.25 16.43 L5.14 17.36 L3.93 15.26 L5.78 13.90 L5.51 12.34 L3.31 11.70 L3.73 9.31 L6.02 9.46 L6.81 8.09 L5.53 6.18 L7.39 4.62 L9.05 6.21 Z"/></g><circle class="gHole" cx="12" cy="12" r="2.6"/></svg></button>
 </div>
 <div id="app" style="position:relative;z-index:1"></div>
 <div id="sideDim"></div>
@@ -259,7 +293,7 @@ const ICON={
  pencil:'<path d="M4 20h4L20 8l-4-4L4 16v4Z"/><path d="M14 6l4 4"/>',
  copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
  warn:'<path d="M12 4 2.5 20h19L12 4Z"/><path d="M12 10v4M12 17h.01"/>',
- gear:'<circle cx="12" cy="12" r="3.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/>',
+ gear:'<g class="gTeeth"><path d="M10.54 5.67 L10.79 3.38 L13.21 3.38 L13.46 5.67 L14.95 6.21 L16.61 4.62 L18.47 6.18 L17.19 8.09 L17.98 9.46 L20.27 9.31 L20.69 11.70 L18.49 12.34 L18.22 13.90 L20.07 15.26 L18.86 17.36 L16.75 16.43 L15.54 17.45 L16.08 19.68 L13.81 20.51 L12.79 18.45 L11.21 18.45 L10.19 20.51 L7.92 19.68 L8.46 17.45 L7.25 16.43 L5.14 17.36 L3.93 15.26 L5.78 13.90 L5.51 12.34 L3.31 11.70 L3.73 9.31 L6.02 9.46 L6.81 8.09 L5.53 6.18 L7.39 4.62 L9.05 6.21 Z"/></g><circle class="gHole" cx="12" cy="12" r="2.6"/>',
  home:'<path d="M3.5 11 12 3.5 20.5 11"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-6h4v6"/>',
  download:'<path d="M12 3v12M7.5 10.5 12 15l4.5-4.5"/><path d="M4 18v2.5h16V18"/>'
 };
@@ -681,7 +715,8 @@ const TAU=Math.PI*2;
 let ballRot=0,ballAnimating=false,sideOpen=false;
 const LVN=()=>LV[ME?ME.level:0];
 function viewHome(){
- return '<div class="balls" id="balls">'+BALLS.map((b,i)=>`<div class="ball" data-b="${i}">${ic(b.i)}<em>${b.n}</em></div>`).join('')+'</div>';
+ return '<div class="balls" id="balls">'+BALLS.map((b,i)=>`<div class="ball" data-b="${i}">${ic(b.i)}<em>${b.n}</em></div>`).join('')+'</div>'+
+  '<div class="hfoot" id="hfoot"><span class="fdot"></span><span id="hNet">已连接</span><span class="fver">2.18.2</span></div>';
 }
 /* 轨道：phi=0 为最近点（最大、最低），±120° 为远端（小、略高） */
 function orbit(phi){
@@ -696,7 +731,7 @@ function applyBalls(rot){
  document.querySelectorAll('.ball').forEach((el,i)=>{
   const o=orbAt(i,rot);
   el.style.transform=`translate(-50%,-50%) translate(${o.x}px,${o.y}px) scale(${o.s})`;
-  el.style.opacity=String(.55+.45*o.s);
+  el.style.opacity=String(.72+.28*o.s);
   el.style.zIndex=String(o.z);
   const mid=Math.abs(Math.sin((i-rot)*TAU/3))<.01&&Math.cos((i-rot)*TAU/3)>.99;
   el.classList.toggle('p0',mid);el.classList.toggle('ps',!mid);
@@ -714,25 +749,26 @@ function spawnPt(o,dx,dy){
  e.style.setProperty('--px',(dx/len*16)+'px');
  e.style.setProperty('--py',(dy/len*16)+'px');
  c.appendChild(e);
- setTimeout(()=>e.remove(),660);
+ setTimeout(()=>e.remove(),320);
 }
-async function rotateBalls(delta){
+function easeKick(t){const c1=1.9,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2);}
+function rotateBalls(delta){
  if(ballAnimating)return;
  ballAnimating=true;
- const start=ballRot,STEPS=18,DUR=560;
- let prev=[0,1,2].map(i=>orbAt(i,start));
- for(let k=1;k<=STEPS;k++){
-  await new Promise(r=>setTimeout(r,DUR/STEPS));
+ const start=ballRot,DUR=400,raf=window.requestAnimationFrame||(cb=>setTimeout(cb,16));
+ let prev=[0,1,2].map(i=>orbAt(i,start)),t0=0;
+ const step=ts=>{
   if(page!=='home'){ballAnimating=false;return;}   /* 旋转中切页不留下残影 */
-  const rot=start+delta*k/STEPS;
+  if(!t0)t0=ts;
+  const p=Math.min(1,(ts-t0)/DUR),rot=start+delta*easeKick(p);
   applyBalls(rot);
   const cur=[0,1,2].map(i=>orbAt(i,rot));
-  if(k%2===0)cur.forEach((o,i)=>spawnPt(o,prev[i].x-o.x,prev[i].y-o.y));
+  cur.forEach((o,i)=>spawnPt(o,prev[i].x-o.x,prev[i].y-o.y));
   prev=cur;
- }
- ballRot=(start+delta+3)%3;
- applyBalls(ballRot);
- ballAnimating=false;
+  if(p<1)raf(step);
+  else{ballRot=(start+delta+3)%3;applyBalls(ballRot);ballAnimating=false;}
+ };
+ raf(step);
 }
 function ballClick(ev){
  if(ballAnimating)return;                       /* 动画播放中操作无反馈 */
@@ -938,13 +974,14 @@ function alignFixed(){
  r.setProperty('--cw',cw+'px');r.setProperty('--cl',cl+'px');
  r.setProperty('--sideL',(cl+cw*.618)+'px');r.setProperty('--sideW',(cw*.382)+'px');
  ORB.ax=Math.min(104,Math.max(60,(cw-28)/2-52));
- if(page==='home')layoutBalls(true);
+ if(page==='home')layoutBalls();
 }
 /* ===== 启动 ===== */
 async function refresh(){try{const j=await call('/status');ST=Object.assign({},j,{__net:1});}catch(e){/* 保留上一帧画面，是否断网由连续失败计数决定 */}}
 let netFail=0,netDown=false,loopTimer=null;
 const T_NORMAL=5000,T_RECHECK=3000,T_DOWN=8000;
-function netTip(txt){const ob=document.getElementById('offlineBar');if(ob)ob.style.display=txt?'block':'none';document.body.classList.toggle('netoff',!!txt);let d=document.querySelector('#netTip');if(!txt){if(d)d.remove();return;}if(!d){d=document.createElement('div');d.id='netTip';d.className='msg w';d.style.cssText='position:fixed;left:14px;right:14px;top:calc(env(safe-area-inset-top) + 10px);z-index:99;margin:0';document.body.appendChild(d);}d.textContent=txt;}
+function netTip(txt){const ob=document.getElementById('offlineBar');if(ob)ob.style.display=txt?'block':'none';document.body.classList.toggle('netoff',!!txt);
+ const hf=$('#hfoot'),hn=$('#hNet');if(hf)hf.classList.toggle('down',!!txt);if(hn)hn.textContent=txt||'已连接';let d=document.querySelector('#netTip');if(!txt){if(d)d.remove();return;}if(!d){d=document.createElement('div');d.id='netTip';d.className='msg w';d.style.cssText='position:fixed;left:14px;right:14px;top:calc(env(safe-area-inset-top) + 10px);z-index:99;margin:0';document.body.appendChild(d);}d.textContent=txt;}
 function saveMe(){try{ME?sessionStorage.setItem('me',JSON.stringify(ME)):sessionStorage.removeItem('me');}catch(e){}}
 function loadMe(){try{const v=sessionStorage.getItem('me');return v?JSON.parse(v):null;}catch(e){return null;}}
 function pillState(net){applyPill('pill '+(net==='fail'?'off':(ST.open?'on':'off')),
