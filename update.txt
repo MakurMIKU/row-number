@@ -1,2 +1,2 @@
-version=2.20.20
+version=2.21.03
 url=https://github.com/MakurMIKU/row-number/releases/download/latest/QH.apk
