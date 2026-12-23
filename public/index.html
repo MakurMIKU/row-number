@@ -286,6 +286,16 @@ textarea.bedit:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(57,197,18
  color:var(--priL);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 6px 22px rgba(0,0,0,.45);padding:0}
 .bfab button:active{transform:scale(.94)}.bfab button.done{border-color:var(--pri);background:var(--pri);color:#04201f}
 .bfab .ic{width:21px;height:21px}
+
+/* 头像：圆形小图 + 占位首字母，上传前统一压到 96px */
+.avbox{display:flex;align-items:center;gap:14px;padding:6px 2px 4px}
+.avimg{position:relative;flex:0 0 56px;width:56px;height:56px;border-radius:50%;overflow:hidden;background:rgba(57,197,187,.14);border:1px solid rgba(57,197,187,.32);cursor:pointer}
+.avimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.avph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:var(--priL)}
+.avinfo{min-width:0}
+.avinfo .nm{font-size:24px;font-weight:800;letter-spacing:.5px;word-break:break-all}
+.avinfo .rl{display:inline-block;margin-top:8px;font-size:12.5px;font-weight:700;color:var(--priL);background:rgba(57,197,187,.14);border:1px solid rgba(57,197,187,.32);padding:4px 12px;border-radius:999px}
+.avops{display:flex;gap:8px;margin-top:10px}
 </style></head><body>
 <div id="offlineBar" style="display:none;position:fixed;top:0;left:var(--cl,0px);right:auto;width:var(--cw,100%);z-index:98;background:#c0392b;color:#fff;font-size:12px;text-align:center;padding:6px 10px"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 17.5a4 4 0 0 1 .3-8A6 6 0 0 1 18 10a3.5 3.5 0 0 1 .4 7.5H6.5Z"/><path d="M3.5 3.5 20.5 20.5"/></svg> 网络已断开 · 当前为本地界面，操作暂不可用</div>
 <div class="hd" id="ahd" style="display:none"><button class="homebtn" id="homeBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 3.5 20.5 11"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-6h4v6"/></svg></button><div class="logo"><i><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a3 3 0 0 0 0 6v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a3 3 0 0 0 0-6Z"/><path d="M12 5v2M12 10v1M12 13v1M12 18v2"/></svg></i> 取号排队</div><span class="pill off" id="pill"><b></b><span>连接中…</span></span></div>
@@ -584,6 +594,8 @@ function authHTML(){
  <label>密码</label><input id="pass" type="password" autocomplete="${reg?'new-password':'current-password'}" placeholder="至少 6 位">
  <button class="btn g" id="authBtn">${reg?'注册并进入':'登录'}</button>
  <button class="btn ghost" id="swapBtn" style="margin-top:10px">${reg?'已有账号？去登录':'没有账号？用秘钥注册'}</button>
+ ${(caps().features.emailLogin&&caps().features.emailLogin.enabled&&!reg)?`<button class="btn ghost" id="mailLoginBtn" style="margin-top:10px">邮箱验证码登录</button>`:''}
+ ${(caps().features.oauth&&caps().features.oauth.enabled&&!reg)?`<div class="avops"><button class="mini" id="qqBtn">QQ登录</button></div>`:''}
  <button class="btn ghost" id="authBackBtn" style="margin-top:10px">返回</button></div>`;
 }
 function bindAuth(){
@@ -597,6 +609,8 @@ function bindAuth(){
    ME=j.auth||null;saveMe();netFail=0;netTip('');sub='';if(page==='auth')page='home';else tab='take';ST=Object.assign({},ST,{auth:ME});render();await bootSilent();}catch(e){toast(e.message,'e');b.disabled=false;b.textContent=auth==='reg'?'注册并进入':'登录';}};
  $('#authBtn').onclick=e=>go(e.target);
  $('#pass').onkeydown=e=>{if(e.key==='Enter')go($('#authBtn'));};
+ const ml=$('#mailLoginBtn');if(ml)ml.onclick=()=>mailDlg(false);
+ const qq=$('#qqBtn');if(qq)qq.onclick=()=>oauthStart('qq',false);
 }
 function viewAuth(){return authHTML();}
 
@@ -604,7 +618,7 @@ function viewAuth(){return authHTML();}
 function queueHTML(){
  if(!ST.queue.length)return '<div class="empty">还没人排队</div>';
  return '<div class="qlist">'+ST.queue.map(t=>`<div class="qi ${t.mine?'me':''}">
-  <div class="q1"><span class="n">第 ${t.pos} 位</span><span class="nm txt">${esc(t.user)}${t.mine?'（我）':''}</span></div>
+  <div class="q1"><span class="n">第 ${t.pos} 位</span><span class="nm txt">${disp(t.user,t.prefix)}${t.mine?'（我）':''}</span></div>
   <div class="q2">${(ME&&ME.level>=2&&t.pos===1)?`<button class="mini p" data-done="${t.no}">消号</button>`:''}
   ${(t.mine||(ME&&ME.level>=2))?`<button class="mini d" data-cancel="${t.no}">${t.mine?'移出队列':'移除'}</button>`:''}
   <button class="mini" data-qdetail="${t.no}">详情</button></div>
@@ -624,7 +638,8 @@ function queueDetail(b){
  if(!t)return;
  modal(`<h3>${ic('list')} 排队详情</h3>
   <div class="kv"><span>队列顺序</span><code class="txt">第 ${t.pos} 位 · ${esc(t.no)} 号</code></div>
-  <div class="kv"><span>排队用户名</span><code class="txt">${esc(t.user)}</code></div>
+  <div class="kv"><span>排队用户名</span><code class="txt">${disp(t.user,t.prefix)}</code></div>
+  <div class="kv"><span>用户名前缀</span><code class="txt">${t.prefix?esc(t.prefix):'（无）'}</code></div>
   <div class="kv"><span>排队时间</span><code class="txt">${fmtFull(t.at)}</code></div>
   <div class="kv"><span>已等待</span><code class="txt" id="qWait">${waited(t.at)}</code></div>
   <button class="btn ghost" id="cNo">关闭</button>`);
@@ -663,11 +678,199 @@ function settingsHTML(){
   <div class="mail">作者邮箱:3777844004@qq.com</div>
  </div>`;
 }
+/* ===== 用户名前缀 / 邮箱登录 / 第三方登录 ===== */
+function disp(u,p){return (p?`[${esc(String(p))}]`:'')+esc(u||'');}
+function pfxLimit(lv){const c=caps().features.prefix;
+ return (c&&c.limits&&Number(c.limits[String(lv)]))||(lv>=3?64:lv>=2?8:5);}
+function pfxDlg(target,cur){
+ const lv=target?ME.level:ME.level,lim=pfxLimit(lv);
+ modal(`<h3>${ic('idcard')} ${target?'给 '+esc(target)+' 设置前缀':'设置用户名前缀'}</h3>
+  <div class="danger">权限 ${ME.level} · 可设 1-${lim} 字符（中文算 1 字）${ME.level>=3?' · ROOT 不限字符种类':''}</div>
+  <label>前缀</label><input id="pfxIn" maxlength="${lim*4}" value="${esc(cur||'')}" placeholder="例如：常德 / 一班 / A组">
+  <button class="btn g" id="pfxGo">保存</button>
+  <button class="btn ghost" id="pfxNo">取消</button>`);
+ $('#pfxNo').onclick=closeModal;
+ $('#pfxGo').onclick=async b=>{
+  const x=$('#pfxIn').value;
+  if(Array.from(x).length<1||Array.from(x).length>lim){toast('需 1-'+lim+' 字符','e');return;}
+  b.disabled=true;
+  try{await call(target?'/admin/prefix':'/prefix',target?{user:target,prefix:x}:{prefix:x});
+   closeModal();toast('前缀已设置');if(ME&&!target)ME.prefix=x;await refresh();render();}
+  catch(e){toast(e.message,'e');b.disabled=false;}
+ };
+}
+async function pfxDel(target){
+ try{await call(target?'/admin/prefix/del':'/prefix/del',target?{user:target}:{});
+  if(ME&&!target)ME.prefix=null;toast('前缀已清除');await refresh();render();}
+ catch(e){toast(e.message,'e');}
+}
+function mailDlg(bind){
+ modal(`<h3>${ic('key')} ${bind?'绑定邮箱':'邮箱验证码登录'}</h3>
+  <label>邮箱</label><input id="mlE" type="email" autocomplete="email" placeholder="name@example.com">
+  <label>验证码</label><input id="mlC" class="mono" inputmode="numeric" maxlength="6" placeholder="6 位数字">
+  <button class="btn ghost" id="mlSend">获取验证码</button>
+  <button class="btn g" id="mlGo" style="margin-top:10px">${bind?'绑定':'登录'}</button>
+  <button class="btn ghost" id="mlNo" style="margin-top:10px">取消</button>`);
+ $('#mlNo').onclick=closeModal;
+ $('#mlSend').onclick=async b=>{
+  const e=$('#mlE').value.trim();if(!e)return toast('请填写邮箱','e');
+  b.disabled=true;
+  try{const j=await call('/auth/email/code',{email:e});
+   toast(j.devCode?'本地自测验证码：'+j.devCode:'验证码已发送');}
+  catch(er){toast(er.message,'e');}b.disabled=false;
+ };
+ $('#mlGo').onclick=async b=>{
+  const email=$('#mlE').value.trim(),code=$('#mlC').value.trim();
+  if(!email||!code)return toast('请填写邮箱和验证码','e');
+  b.disabled=true;
+  try{const j=await call(bind?'/auth/email/bind':'/auth/email/login',{email,code});
+   closeModal();toast(bind?'邮箱已绑定':'登录成功');if(bind&&ME)ME.email=email;
+   await refresh();render();}
+  catch(e){toast(e.message,'e');b.disabled=false;}
+ };
+}
+/* ===== 微信 / QQ 授权登录（跳转 + 授权 + 轮询换会话） =====
+   授权在外部浏览器完成，回调落在同源服务端；页面用私有 secret 轮询 /auth/oauth/token，
+   因此不需要 AndroidManifest 自定义 scheme，DEX 不用动。 */
+async function oauthStart(p,bind){
+ const c=caps().features.oauth;
+ if(!c||!c.enabled){toast('该登录方式尚未开启','w');return;}
+ try{
+  const j=await call('/auth/oauth/start?provider='+encodeURIComponent(p)+'&json=1'+(bind?'&bind=1':''));
+  if(!j||!j.url)throw new Error('未取得授权地址');
+  const open=()=>{if(window.MKQ&&MKQ.call)mkq('openUrl',{url:j.url});
+   else{const w=window.open(j.url,'_blank');if(!w)location.href=j.url;}};
+  open();toast('已打开授权页，完成后会自动登录');
+  let n=0;
+  const tick=async()=>{
+   try{
+    const r=await fetch(API+'/auth/oauth/token?state='+encodeURIComponent(j.state)+'&secret='+encodeURIComponent(j.secret),
+     {credentials:'same-origin',cache:'no-store'});
+    const x=await r.json().catch(()=>({}));
+    if(x&&x.ok&&x.auth){ME=x.auth;ST=Object.assign({},ST,{auth:ME});
+     if(x.qq){ME.qq=x.qq;if(x.qq.avatar&&!ME.avatarAt)qqAvatarImport(x.qq.avatar);}
+     else await meSync();
+     saveMe();toast('登录成功');render();await refresh();return;}
+    if(x&&x.ok&&x.bound){await meSync();toast('绑定成功');render();return;}
+    if(r.status===400||r.status===403||r.status===404){toast(x.err||'授权未完成','e');return;}
+   }catch(e){}
+   if(++n<60)setTimeout(tick,2000);
+  };
+  setTimeout(tick,1500);
+ }catch(e){toast(e.message,'e');}
+}
+/* 从 /me 补齐详情页要用的绑定信息（/status 的 identity 不含这两项） */
+async function meSync(){
+ try{const j=await call('/me');if(ME){ME.qq=j.qq||null;ME.email=j.email||null;ME.avatarAt=j.avatarAt||0;saveMe();}}
+ catch(e){}
+}
+/* ===== 头像读写（补齐页面层实现） ===== */
+function avUrl(){
+ if(!ME||!ME.user||!ME.avatarAt)return '';
+ return API+'/avatar?u='+encodeURIComponent(ME.user)+'&t='+Number(ME.avatarAt||0);
+}
+async function avUpload(d){
+ if(!d)return;
+ try{const j=await call('/avatar',{img:d});
+  if(ME){ME.avatarAt=Date.now();saveMe();}
+  toast('头像已保存（'+Math.round((j.size||0)/1024)+'KB）');render();}
+ catch(e){toast(e.message,'e');}
+}
+async function avDel(){
+ try{await call('/avatar/del',{});
+  if(ME){ME.avatarAt=0;saveMe();}
+  toast('头像已清除');render();}
+ catch(e){toast(e.message,'e');}
+}
+/* QQ 头像入库：先按配置在端上压成 256px/q88 WebP，再走现有 /avatar 上传。
+   服务端只存压缩后的字节（≤64KB 复核），不落原图 URL，也不引入图像解码依赖。 */
+function qqAvatarCompress(url,cb){
+ const c0=(caps().features.qqAvatar)||{size:256,quality:.88,maxKB:64};
+ const im=new Image();im.crossOrigin='anonymous';
+ im.onerror=()=>cb(null);
+ im.onload=()=>{
+  try{
+   const S=Math.max(32,Math.min(1024,Number(c0.size)||256)),q0=Math.max(.1,Math.min(1,Number(c0.quality)||.88));
+   const lim=(Number(c0.maxKB)||64)*1024;
+   const c=document.createElement('canvas');c.width=S;c.height=S;
+   const g=c.getContext('2d');if(!g)return cb(null);
+   const side=Math.min(im.width,im.height),sx=(im.width-side)/2,sy=(im.height-side)/2;
+   g.drawImage(im,sx,sy,side,side,0,0,S,S);
+   const enc=q=>{let d=c.toDataURL('image/webp',q);if(d.indexOf('data:image/webp')!==0)d=c.toDataURL('image/jpeg',q);return d;};
+   let out=enc(q0),n=0;
+   while(out.length*3/4>lim&&n<6){out=enc(Math.max(.35,q0-(n+1)*.1));n++;}
+   if(out.length*3/4>lim)return cb(null);
+   cb(out);
+  }catch(e){cb(null);}
+ };
+ im.src=url;
+}
+function qqAvatarImport(url){
+ if(!url)return;
+ qqAvatarCompress(url,d=>{if(d)avUpload(d);});
+}
+/* ===== 能力配置 =====
+   caps.json 是功能清单：页面读它拿参数、决定哪些功能可用；原生按它放行通用原语。
+   以后加功能只改 caps.json + 页面资源（可热更新），DEX 不用动。 */
+let CAPS=null,CBQ={};
+function caps(){return CAPS||{features:{},primitives:{}};}
+function loadCaps(){
+ if(window.MKQ&&MKQ.call){MKQ.call('readConf','{}');return;}
+ fetch('caps.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null)
+  .then(o=>{if(o&&o.features){CAPS=o;if(typeof render==='function')render();}}).catch(()=>{});
+}
+/* 通用原语调用：统一的 Promise 回调入口，不随能力增减改代码 */
+function mkq(name,args){
+ return new Promise(res=>{
+  CBQ[name]=res;
+  if(window.MKQ&&MKQ.call){MKQ.call(name,JSON.stringify(args||{}));return;}
+  res({err:'当前环境不支持该能力'});
+ });
+}
+window.__mkqCall=function(n,r){let j={};try{j=JSON.parse(r||'{}');}catch(e){}
+ if(n==='readConf'){try{CAPS=JSON.parse(r||'{}');}catch(e){}if(typeof render==='function')render();}
+ const q=CBQ[n];if(q){delete CBQ[n];q(j);}};
+function avPick(){const f=$('#avFile');if(f)f.click();}
+function compressAvatar(file){
+ return new Promise((res,rej)=>{
+  const c0=caps().features.avatar||{size:256,quality:.88,maxKB:64};
+  if(file.size>20*1024*1024){rej(new Error('原图过大，请换一张'));return;}
+  const rd=new FileReader();
+  rd.onerror=()=>rej(new Error('读取失败'));
+  rd.onload=()=>{
+   const im=new Image();
+   im.onerror=()=>rej(new Error('图片解码失败'));
+   im.onload=()=>{
+    const S=Math.max(32,Math.min(1024,Number(c0.size)||256)),q0=Math.max(.1,Math.min(1,Number(c0.quality)||.88)),lim=(Number(c0.maxKB)||64)*1024;
+    const c=document.createElement('canvas');c.width=S;c.height=S;
+    const g=c.getContext('2d');if(!g){rej(new Error('浏览器不支持画布压缩'));return;}
+    const side=Math.min(im.width,im.height),sx=(im.width-side)/2,sy=(im.height-side)/2;
+    g.drawImage(im,sx,sy,side,side,0,0,S,S);
+    const enc=q=>{let d=c.toDataURL('image/webp',q);if(d.indexOf('data:image/webp')!==0)d=c.toDataURL('image/jpeg',q);return d;};
+    let out=enc(q0),b64=out.split(',')[1]||'';
+    for(let q=q0-.14;q>=.26&&b64.length*3/4>lim;q-=.12){out=enc(q);b64=out.split(',')[1]||'';}
+    if(b64.length*3/4>lim){rej(new Error('压缩后仍超过上限，请换一张'));return;}
+    res(out);
+   };
+   im.src=rd.result;
+  };
+  rd.readAsDataURL(file);
+ });
+}
 function viewMe(){
  const lv=ME?ME.level:0;
+ const au=avUrl(),ini=ME?esc(String(ME.user).slice(0,1).toUpperCase()):'?';
  return `<div class="card hi"><h2>${ic('user')} 我的</h2>
-  <div class="idbox"><div class="nm">${ME?esc(ME.user):'（无数据）'}</div><div class="rl">${LV[lv]}</div></div>
+  <div class="avbox">
+   <div class="avimg" id="avBtn" title="点击更换头像">${au?`<img src="${au}" onerror="this.remove()">`:''}<span class="avph">${ini}</span></div>
+   <div class="avinfo"><div class="nm">${ME?disp(ME.user,ME.prefix):'（无数据）'}</div><div class="rl">${LV[lv]}</div></div>
+  </div>
   ${!ME?`<button class="btn g" id="toAuthBtn">登录 / 注册</button>`:''}
+  ${ME?`<div class="avops"><button class="mini" id="avSetBtn">更换头像</button><button class="mini" id="avDelBtn">清除头像</button></div>`:''}
+  ${ME&&caps().features.prefix&&caps().features.prefix.enabled?`<div class="avops"><button class="mini" id="pfxSetBtn">${ME.prefix?'修改前缀':'设置前缀'}</button>${ME.prefix?`<button class="mini" id="pfxDelBtn">清除前缀</button>`:''}</div>`:''}
+  ${ME&&caps().features.emailLogin&&caps().features.emailLogin.enabled?`<div class="avops"><button class="mini" id="mailBindBtn">${ME.email?'更换绑定邮箱':'绑定登录邮箱'}</button></div>`:''}
+  ${ME&&caps().features.oauth&&caps().features.oauth.enabled?`<div class="avops"><button class="mini" id="qqBindBtn">绑定QQ</button></div>`:''}
+  ${!ME?'':`<input type="file" id="avFile" accept="image/*" style="display:none">`}
   <button class="btn ghost" id="toDetailBtn">详情</button></div>
  ${settingsHTML()}`;
 }
@@ -682,6 +885,10 @@ function viewDetail(){
    <button class="mini" id="passTglBtn">${showPass?'关':'开'}</button>
    ${!ME.isRoot?`<button class="mini p" id="chpassBtn">修改</button>`:''}</div>
   <div class="kv"><span>秘钥</span><code>${ME.key?'（已设置）':(ME.keyUsed?'（已使用）':'（无秘钥）')}</code></div>
+  <div class="kv"><span>绑定QQ</span><code>${ME.qq?`已绑定-${esc(ME.qq.nickname||'QQ 未设昵称')}`:'未绑定-前往绑定'}</code>
+   ${!ME.qq&&caps().features.oauth&&caps().features.oauth.enabled?`<button class="mini p" id="dQqBindBtn">前往绑定</button>`:''}</div>
+  <div class="kv"><span>绑定邮箱</span><code>${ME.email?`已绑定-${esc(ME.email)}`:'未绑定-前往绑定'}</code>
+   ${caps().features.emailLogin&&caps().features.emailLogin.enabled?`<button class="mini p" id="dMailBindBtn">${ME.email?'更换':'前往绑定'}</button>`:''}</div>
  </div>
  <div class="card">
   <div class="danger">!!!点击后将取消登录状态!!!</div>
@@ -695,7 +902,7 @@ async function usersHTML(){
  const j=await call('/admin/users');
  return j.list.map(u=>{
   const tags=`<span class="tag t${u.level}">${LV[u.level]}</span>${u.disabled?'<span class="tag t-dis">已禁用</span>':''}`;
-  const info=`<div class="u1"><span class="un">${esc(u.user)}</span>${tags}<span class="u2">${u.level} · ${LV[u.level]}</span></div>
+  const info=`<div class="u1"><span class="un">${disp(u.user,u.prefix)}</span>${tags}<span class="u2">${u.level} · ${LV[u.level]}</span></div>
    <div class="u2">密码：${esc(u.pass)}</div>
    <div class="uv"><span>秘钥：</span><code>${u.key?esc(u.key):(u.keyUsed?'（已使用）':'（无秘钥）')}</code>
    ${u.key?`<button class="mini" data-copy="${esc(u.key)}">复制</button>`:(u.keyUsed?`<button class="mini" data-reissue="${esc(u.user)}">补发秘钥</button>`:'')}</div>`;
@@ -703,7 +910,8 @@ async function usersHTML(){
    ${ME.isRoot&&!u.isRoot?`<button class="mini p" data-setkey="${esc(u.user)}" data-has="${u.key||u.keyUsed?1:0}">${ic('key')} 设置秘钥</button>`:''}
    ${ME.isRoot&&!u.isRoot?`<button class="mini p" data-role="${esc(u.user)}" data-lv="${u.level}">${ic('swap')} 修改权限</button>`:''}
    ${!u.isRoot&&(ME.level>=2||u.level<ME.level)?`<button class="mini" data-reset="${esc(u.user)}">${ic('refresh')} 重置密码</button>`:''}
-   ${!u.isRoot&&ME.level>=2?`<button class="mini d" data-del="${esc(u.user)}">${ic('trash')} 删除账户</button>`:''}</div>`;
+   ${!u.isRoot&&ME.level>=2?`<button class="mini d" data-del="${esc(u.user)}">${ic('trash')} 删除账户</button>`:''}
+   ${!u.isRoot&&ME.level>=2?`<button class="mini" data-pfx="${esc(u.user)}" data-cur="${esc(u.prefix||'')}">${u.prefix?'改前缀':'加前缀'}</button>${u.prefix?`<button class="mini d" data-pfxdel="${esc(u.user)}">清前缀</button>`:''}`:''}</div>`;
   return `<div class="ur ${u.disabled?'off':''}">${info}${!u.isRoot&&(ME.level>=2||u.level<ME.level)?acts:''}</div>`;
  }).join('')||'<div class="empty">暂无下属账号</div>';
 }
@@ -1013,7 +1221,20 @@ function armFadeDlg(){
 function bind(){
  on('[data-copy]',b=>copy(b.dataset.copy));
  on('#toAuthBtn',()=>{sub='auth';auth='login';render();});
- on('#toDetailBtn',()=>{if(!ME||ME.level<1){toast('请先登录','w');return;}sub='detail';render();});
+ const avf=$('#avFile');if(avf)avf.onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;try{const d=await compressAvatar(f);avUpload(d);}catch(er){toast(er.message,'e');}};
+ on('#avBtn',()=>{if(!ME){toast('请先登录','w');return;}avPick();});
+ on('#avSetBtn',()=>avPick());
+ on('#avDelBtn',()=>avDel());
+ on('#pfxSetBtn',()=>pfxDlg(null,ME&&ME.prefix));
+ on('#pfxDelBtn',()=>pfxDel(null));
+ on('#mailBindBtn',()=>mailDlg(true));
+ on('#qqBindBtn',()=>oauthStart('qq',true));
+ on('#dQqBindBtn',()=>oauthStart('qq',true));
+ on('#dMailBindBtn',()=>mailDlg(true));
+ on('[data-pfx]',b=>pfxDlg(b.dataset.pfx,b.dataset.cur));
+ on('[data-pfxdel]',b=>pfxDel(b.dataset.pfxdel));
+ on('#toDetailBtn',async()=>{if(!ME||ME.level<1){toast('请先登录','w');return;}
+  sub='detail';render();await meSync();if(sub==='detail')render();});
  on('#backMeBtn',()=>{sub='';render();});
  on('#passTglBtn',()=>{showPass=!showPass;render();});
  on('#vibBtn',()=>{vibOn=!vibOn;savePref();render();});
@@ -1343,6 +1564,7 @@ async function render(){
 $('#homeBtn').onclick=()=>{closeSide();page='home';render();};
 window.addEventListener('resize',alignFixed);
 (async()=>{
+ loadCaps();
  loadUpdateTxt();
  const ok=await verifyOnce();render();
  loopTimer=setTimeout(loop,nextDelay(ok));
