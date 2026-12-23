@@ -1,2 +1,13 @@
-version=2.21.10
+version=2.21.15
 url=https://github.com/MakurMIKU/row-number/releases/download/latest/QH.apk
+apkSha256=9ecbc9326a2e8dc0eb5192a60fbc6890c6c9e82657e0de097a56c1fd1c78510b
+apkSize=272885
+minVersion=2.21.15
+minCode=102
+nativeSha256=a362283b5a8da7dc1de2bf52db948c12d0710b2f8687cce12d73c070c8d9e71f
+certSha256=30d70a17cc27162558a28cd586e97018390a3f441aa3f36b1283353299568c4e
+minSdk=21
+hot=1
+res=main_ui.html,float_ui.html,ball_ui.html
+resHashes=main_ui.html:715b499078705b2f,float_ui.html:f4e575f3ec9f0202,ball_ui.html:f2eedb9673d98b86
+resSha256=74a6161604507bc2a914535a6683e2a39855395f7d262e897082467220d1e57b
