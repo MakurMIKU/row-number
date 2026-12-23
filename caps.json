@@ -1,0 +1,75 @@
+{
+  "v": 5,
+  "primitives": {
+    "pickImage": {
+      "size": 256,
+      "quality": 0.88,
+      "maxKB": 64,
+      "format": "webp"
+    },
+    "pickFile": {
+      "maxKB": 256
+    },
+    "toast": {},
+    "vibrate": {
+      "ms": 30
+    },
+    "clipboard": {},
+    "openUrl": {},
+    "httpGet": {
+      "maxKB": 256
+    },
+    "readConf": {},
+    "writeHot": {
+      "maxKB": 64
+    },
+    "version": {}
+  },
+  "features": {
+    "avatar": {
+      "size": 256,
+      "quality": 0.88,
+      "maxKB": 64
+    },
+    "emailLogin": {
+      "enabled": true,
+      "default": "内置零凭证国内通道（部署即用）",
+      "channels": [
+        "SPUG_TPL",
+        "QINGNING_URL",
+        "ONLYID_ID+ONLYID_SECRET",
+        "PUSHPLUS_TOKEN",
+        "YESAPI_APP_KEY",
+        "MAIL_HTTP_URL"
+      ],
+      "note": "仅国内通道、串行互备、失败自动切下一个；无任何海外兜底。不配环境变量也能用"
+    },
+    "oauth": {
+      "enabled": false,
+      "providers": [
+        "qq"
+      ],
+      "mode": "authorization_code + ticket-poll",
+      "note": "需 QQ 互联 APP ID/APP Key 与审核通过的回调地址；配好 OAUTH_QQ_APPID/SECRET 后把 enabled 改 true 即可热更新开启"
+    },
+    "prefix": {
+      "enabled": true,
+      "limits": {
+        "1": 5,
+        "2": 8,
+        "3": 64
+      },
+      "unit": "Unicode 码点，中文算 1 字符"
+    },
+    "qqAvatar": {
+      "size": 256,
+      "quality": 0.88,
+      "maxKB": 64,
+      "note": "QQ 头像先按此参数在端上压缩，再走 /avatar 入库"
+    },
+    "qqLogin": {
+      "display": "QQ名称",
+      "note": "QQ互联不返回真实QQ号，绑定后一律显示昵称"
+    }
+  }
+}
