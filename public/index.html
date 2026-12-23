@@ -605,7 +605,7 @@ function bindAuth(){
   else if(!user||!pass)return toast('请填写用户名和密码','e');
   b.disabled=true;b.innerHTML='<span class="spin"></span>';
   try{const j=await call(auth==='reg'?'/register':'/login',{user,pass,key:$('#key')?$('#key').value.trim():undefined});
-   ME=j.auth||null;saveMe();netFail=0;netTip('');sub='';if(page==='auth')page='home';else tab='take';ST=Object.assign({},ST,{auth:ME});render();await bootSilent();}catch(e){toast(e.message,'e');b.disabled=false;b.textContent=auth==='reg'?'注册并进入':'登录';}};
+   ME=j.auth||null;saveMe();netFail=0;netTip('');sub='';if(page==='auth')page='home';else tab='take';ST=Object.assign({},ST,{auth:ME});render();avatarBoot();await bootSilent();}catch(e){toast(e.message,'e');b.disabled=false;b.textContent=auth==='reg'?'注册并进入':'登录';}};
  $('#authBtn').onclick=e=>go(e.target);
  $('#pass').onkeydown=e=>{if(e.key==='Enter')go($('#authBtn'));};
 }
@@ -701,26 +701,54 @@ async function pfxDel(target){
   if(ME&&!target)ME.prefix=null;toast('前缀已清除');await refresh();render();}
  catch(e){toast(e.message,'e');}
 }
-/* 进详情页时补一次头像标记（/status 不含 avatarAt） */
+/* 进详情页时补一次头像标记（仅作兼容，显示不再依赖它） */
 async function meSync(){
  try{const j=await call('/me');if(ME){ME.avatarAt=j.avatarAt||0;saveMe();}}
  catch(e){}
 }
-/* ===== 头像读写（补齐页面层实现） ===== */
+/* ===== 头像：按「用户名.png」寻址，进 APP 请求一次并缓存下来显示 =====
+   缓存优先离线可见；每次进 APP 都重新拉一次，后来上传的会覆盖同名文件。 */
+function avFileUrl(u){return API+'/avatar/'+encodeURIComponent(u)+'.png';}
+function avCacheKey(u){return 'mkq_av_'+u;}
+function avCached(u){
+ try{const v=localStorage.getItem(avCacheKey(u));return v&&v.indexOf('data:image/')===0?v:'';}catch(e){return '';}
+}
+function avSetCache(u,d){
+ try{d?localStorage.setItem(avCacheKey(u),d):localStorage.removeItem(avCacheKey(u));}catch(e){}
+}
 function avUrl(){
- if(!ME||!ME.user||!ME.avatarAt)return '';
- return API+'/avatar?u='+encodeURIComponent(ME.user)+'&t='+Number(ME.avatarAt||0);
+ if(!ME||!ME.user)return '';
+ return avCached(ME.user)||avFileUrl(ME.user);
+}
+/* 每次进入 APP 请求一次头像；拿到就写缓存并刷新，404/失败就清缓存回落首字母 */
+let avBooting=false;
+async function avatarBoot(){
+ if(!ME||!ME.user||avBooting)return;
+ const u=ME.user;avBooting=true;
+ try{
+  const r=await fetch(avFileUrl(u),{cache:'no-store',credentials:'same-origin'});
+  if(!r.ok){avSetCache(u,'');if(typeof render==='function')render();return;}
+  const bl=await r.blob();
+  if(!bl||!bl.size||String(bl.type||'').indexOf('image/')!==0){avSetCache(u,'');return;}
+  const d=await new Promise(ok=>{const rd=new FileReader();rd.onload=()=>ok(String(rd.result||''));rd.onerror=()=>ok('');rd.readAsDataURL(bl);});
+  const old=avCached(u);
+  if(d&&d.indexOf('data:image/')===0){if(d!==old){avSetCache(u,d);if(typeof render==='function')render();}}
+  else avSetCache(u,'');
+ }catch(e){/* 断网时保留缓存，头像照常显示 */}
+ finally{avBooting=false;}
 }
 async function avUpload(d){
  if(!d)return;
  try{const j=await call('/avatar',{img:d});
   if(ME){ME.avatarAt=j.at||Date.now();saveMe();}
-  toast('头像已保存（'+Math.round((j.size||0)/1024)+'KB）');render();}
+  toast('头像已保存（'+Math.round((j.size||0)/1024)+'KB）');
+  if(ME){avSetCache(ME.user,'');await avatarBoot();}
+  render();}
  catch(e){toast(e.message,'e');}
 }
 async function avDel(){
  try{await call('/avatar/del',{});
-  if(ME){ME.avatarAt=0;saveMe();}
+  if(ME){ME.avatarAt=0;avSetCache(ME.user,'');saveMe();}
   toast('头像已清除');render();}
  catch(e){toast(e.message,'e');}
 }
@@ -1471,8 +1499,9 @@ $('#homeBtn').onclick=()=>{closeSide();page='home';render();};
 window.addEventListener('resize',alignFixed);
 (async()=>{
  loadCaps();
+ avatarBoot();   /* 每次进入 APP 请求一次头像并缓存 */
  loadUpdateTxt();
- const ok=await verifyOnce();render();
+ const ok=await verifyOnce();avatarBoot();   /* ME 由 /status 重建后补一次 */render();
  loopTimer=setTimeout(loop,nextDelay(ok));
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){clearTimeout(loopTimer);loop();}});})();
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){clearTimeout(loopTimer);avatarBoot();loop();}});})();
 </script></body></html>
