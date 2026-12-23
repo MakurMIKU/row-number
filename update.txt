@@ -1,8 +1,7 @@
-# 取号排队 · 更新清单（由 make_update.py 生成）
-version=2.21.45
+version=2.21.47
 url=https://raw.githubusercontent.com/MakurMIKU/row-number/main/QH.apk
-apkSha256=3d7bb62ccf67cffeb5ecf106679a9ab0337dc941a2f8755c0d35be3e714c7fd8
-apkSize=326660
+apkSha256=59b81faf76af495b5fe7deab0cbe42236c04d6bf17813bf7a78b7a03999f1370
+apkSize=315332
 minVersion=2.21.37
 minCode=124
 nativeSha256=8878123d0449bbb39cd008ce0dec0756ddff1228bd85b91ec579d013292c49f4
@@ -11,5 +10,5 @@ minSdk=21
 hot=1
 verify=apk,native,res
 res=main_ui.html,float_ui.html,ball_ui.html,caps.json
-resHashes=main_ui.html:f4d69b300ba0d635,float_ui.html:30c36eab010514dc,ball_ui.html:f2eedb9673d98b86,caps.json:4d15b6ee6463a4f5
-resSha256=af3fad0e1f51cee06496ae569b07d4f38017c926694e882a2ddf35f5e00ee931
+resHashes=main_ui.html:bd64cf72b223c9c8,float_ui.html:30c36eab010514dc,ball_ui.html:f2eedb9673d98b86,caps.json:551be44c697e43a6
+resSha256=59722298db0d8ff243ae1a7053d9078cf11c321d86ce9a794f4d002a7ea8bde5
