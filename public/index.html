@@ -113,6 +113,7 @@ input:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(57,197,187,.14)}
 .kv{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line);font-size:13.5px}
 .kv:last-child{border-bottom:0}
 .kv>span{width:82px;flex:none;color:var(--sub);font-size:12.5px}
+.kv>code .inline-btn{font-family:inherit;vertical-align:middle;margin-left:2px}
 .kv>code{flex:1;font-family:Menlo,monospace;color:var(--txt);word-break:break-all;font-size:13.5px}
 .danger{color:#ff8a99;font-size:13px;line-height:1.6}
 .btn.logout{background:rgba(255,90,110,.1);border:1px solid rgba(255,90,110,.28);color:#ff98a6;font-weight:600;transition:.25s}
@@ -419,7 +420,9 @@ async function call(p,b){let r;
  try{r=await fetch(API+p,{method:b?'POST':'GET',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined});}
  catch(e){throw new Error('网络已断开');}
  const ct=r.headers.get('content-type')||'';if(!ct.includes('json'))throw new Error('后端未连接（HTTP '+r.status+'）');
- const j=await r.json().catch(()=>({err:'返回格式错误'}));if(j&&j.ok)return j;if(!r.ok)throw new Error((j&&j.err)||'请求失败（HTTP '+r.status+'）');if(j&&j.err)throw new Error(j.err);return j;}
+ const j=await r.json().catch(()=>({err:'返回格式错误'}));if(j&&j.ok)return j;if(!r.ok){const m=(j&&j.err)||'请求失败（HTTP '+r.status+'）';
+  const er=new Error(r.status===404&&/接口不存在/.test(m)?'服务端 app.js 未更新，请重新部署网页部署包里的 app.js':m);
+  er.status=r.status;throw er;}if(j&&j.err)throw new Error(j.err);return j;}
 let toastBox=null;
 /* 顶部提示统一进一个纵向容器：连续来几条按序往下排，不再叠在同一坐标 */
 function toast(m,t,ms){
@@ -704,6 +707,36 @@ async function pfxDel(target){
   if(ME&&!target)ME.prefix=null;toast('前缀已清除');await refresh();render();}
  catch(e){toast(e.message,'e');}
 }
+/* 插件式直发：像 CoCo 控件库那类客户端 HTTP 积木一样，由页面直接调国内免费接口，
+   不经过自己云端服务端出网（云端出口常被平台策略挡住，这才是"邮箱没用"的根因）。
+   先试可读响应（CORS 开放时能识别明确失败并切下一个），再退到 no-cors 盲发。 */
+async function plugSend(urls){
+ for(const u of urls||[]){
+  try{
+   const r=await Promise.race([fetch(u,{cache:'no-store'}),
+    new Promise((_,rj)=>setTimeout(()=>rj(new Error('timeout')),3500))]);
+   const t=await r.text().catch(()=> '');
+   if(/"Code"\s*:\s*"2"|发送失败|频率限制/.test(t))continue;  /* 该通道明确失败，换下一条 */
+   return true;
+  }catch(e){}
+  try{await fetch(u,{mode:'no-cors',cache:'no-store'});return true;}catch(e){}
+ }
+ return false;
+}
+/* 获取验证码的 30s 冷却：关掉弹窗再开也继续走，不能靠重开绕过限流 */
+let mailCdUntil=0,mailCdTimer=null;
+function paintMailCd(b){
+ if(mailCdTimer){clearInterval(mailCdTimer);mailCdTimer=null;}
+ if(!b)return;
+ const tick=()=>{
+  const l=Math.max(0,Math.ceil((mailCdUntil-Date.now())/1000));
+  if(l<=0){if(mailCdTimer){clearInterval(mailCdTimer);mailCdTimer=null;}
+   b.disabled=false;b.textContent='获取验证码';return;}
+  b.disabled=true;b.textContent='已发送（'+l+'s倒计时）';
+ };
+ tick();
+ if(mailCdUntil>Date.now())mailCdTimer=setInterval(tick,250);
+}
 function mailDlg(bind){
  modal(`<h3>${ic('key')} ${bind?'绑定邮箱':'邮箱验证码登录'}</h3>
   <label>邮箱</label><input id="mlE" type="email" autocomplete="email" placeholder="name@example.com">
@@ -712,14 +745,21 @@ function mailDlg(bind){
   <button class="btn g" id="mlGo" style="margin-top:10px">${bind?'绑定':'登录'}</button>
   <button class="btn ghost" id="mlNo" style="margin-top:10px">取消</button>`);
  $('#mlNo').onclick=closeModal;
- $('#mlSend').onclick=async b=>{
+ paintMailCd($('#mlSend'));
+ $('#mlSend').onclick=async ev=>{
+  const b=ev.currentTarget||$('#mlSend');   /* onclick 首参是事件对象，不是按钮 */
+  if(mailCdUntil>Date.now())return;
   const e=$('#mlE').value.trim();if(!e)return toast('请填写邮箱','e');
-  b.disabled=true;
+  b.disabled=true;b.textContent='正在发送…';
   try{const j=await call('/auth/email/code',{email:e});
-   toast(j.devCode?'本地自测验证码：'+j.devCode:'验证码已发送');}
-  catch(er){toast(er.message,'e');}b.disabled=false;
+   const ok=await plugSend(j.urls);
+   if(!ok)throw new Error('客户端发信通道均不可达，请检查网络');
+   mailCdUntil=Date.now()+30000;paintMailCd(b);
+   toast(j.devCode?'本地自测验证码：'+j.devCode:'已发送，请查收（含垃圾箱）');}
+  catch(er){toast(er.message,'e');paintMailCd(b);}
  };
- $('#mlGo').onclick=async b=>{
+ $('#mlGo').onclick=async ev=>{
+  const b=ev.currentTarget||$('#mlGo');
   const email=$('#mlE').value.trim(),code=$('#mlC').value.trim();
   if(!email||!code)return toast('请填写邮箱和验证码','e');
   b.disabled=true;
@@ -732,32 +772,70 @@ function mailDlg(bind){
 /* ===== 微信 / QQ 授权登录（跳转 + 授权 + 轮询换会话） =====
    授权在外部浏览器完成，回调落在同源服务端；页面用私有 secret 轮询 /auth/oauth/token，
    因此不需要 AndroidManifest 自定义 scheme，DEX 不用动。 */
+/* ROOT 在应用内填 QQ 互联凭证，不用去托管平台配环境变量 */
+let BE_VER='?';
+async function beVer(){
+ try{const r=await fetch(API+'/status',{credentials:'same-origin',cache:'no-store'});
+  const j=await r.json().catch(()=>({}));BE_VER=String(j.ver||'?');}catch(e){BE_VER='未连接';}
+ return BE_VER;
+}
+async function qqCfgDlg(retry){
+ let cur={qqAppId:'',qqSecretSet:false};
+ try{cur=await call('/admin/oauthcfg');}catch(e){toast(e.message,'e');return;}
+ modal(`<h3>${ic('key')} QQ 登录配置</h3>
+  <div class="muted" style="margin:6px 0 10px;font-size:12.5px">在 QQ 互联创建应用后填入；回调地址：https://你的域名/api/auth/oauth/callback</div>
+  <div class="muted" style="margin:0 0 10px;font-size:12px">后端版本：<code id="qcVer">读取中…</code></div>
+  <label>AppID</label><input id="qcId" class="mono" inputmode="numeric" placeholder="QQ 互联 AppID" value="${esc(cur.qqAppId||'')}">
+  <label>AppKey</label><input id="qcSec" type="password" placeholder="${cur.qqSecretSet?'已保存，留空表示不修改':'QQ 互联 AppKey'}">
+  <button class="btn g" id="qcGo" style="margin-top:10px">保存</button>
+  <button class="btn ghost" id="qcNo" style="margin-top:10px">取消</button>`);
+ $('#qcNo').onclick=closeModal;
+ beVer().then(v=>{const el=$('#qcVer');if(el)el.textContent=v;});
+ $('#qcGo').onclick=async ev=>{
+  const b=ev.currentTarget;b.disabled=true;
+  try{const r=await call('/admin/oauthcfg',{qqAppId:$('#qcId').value.trim(),qqSecret:$('#qcSec').value.trim()});
+   closeModal();toast(r.enabled?'已保存，QQ 登录已启用':'已保存 AppID，还需填 AppKey');
+   if(r.enabled&&typeof retry==='function')setTimeout(retry,300);}
+  catch(e){toast(e.message,'e');b.disabled=false;}
+ };
+}
 async function oauthStart(p,bind){
  const c=caps().features.oauth;
- if(!c||!c.enabled){toast('该登录方式尚未开启','w');return;}
+ /* 详情页「前往绑定」是显式点击，直接交给后端判断；未配凭证时给出可操作入口 */
+ if(!bind&&(!c||!c.enabled)){toast('该登录方式尚未开启','w');return;}
+ const go=()=>oauthStart(p,bind);
  try{
   const j=await call('/auth/oauth/start?provider='+encodeURIComponent(p)+'&json=1'+(bind?'&bind=1':''));
   if(!j||!j.url)throw new Error('未取得授权地址');
   const open=()=>{if(window.MKQ&&MKQ.call)mkq('openUrl',{url:j.url});
    else{const w=window.open(j.url,'_blank');if(!w)location.href=j.url;}};
-  open();toast('已打开授权页，完成后会自动登录');
-  let n=0;
+  open();toast('已打开授权页，等待授权完成…');
+  let n=0,ended=false;
+  const finish=()=>{ended=true;};
   const tick=async()=>{
+   if(ended)return;
    try{
     const r=await fetch(API+'/auth/oauth/token?state='+encodeURIComponent(j.state)+'&secret='+encodeURIComponent(j.secret),
      {credentials:'same-origin',cache:'no-store'});
     const x=await r.json().catch(()=>({}));
-    if(x&&x.ok&&x.auth){ME=x.auth;ST=Object.assign({},ST,{auth:ME});
+    if(x&&x.ok&&x.auth){finish();ME=x.auth;ST=Object.assign({},ST,{auth:ME});
      if(x.qq){ME.qq=x.qq;if(x.qq.avatar&&!ME.avatarAt)qqAvatarImport(x.qq.avatar);}
      else await meSync();
      saveMe();toast('登录成功');render();await refresh();return;}
-    if(x&&x.ok&&x.bound){await meSync();toast('绑定成功');render();return;}
-    if(r.status===400||r.status===403||r.status===404){toast(x.err||'授权未完成','e');return;}
+    if(x&&x.ok&&x.bound){finish();await meSync();toast('绑定成功');render();return;}
+    if(r.status===400||r.status===403||r.status===404){finish();toast(x.err||'授权未完成','e');return;}
    }catch(e){}
    if(++n<60)setTimeout(tick,2000);
+   else if(!ended){finish();toast('授权等待超时，请重新发起','w');}
   };
   setTimeout(tick,1500);
- }catch(e){toast(e.message,'e');}
+ }catch(e){
+  if(e&&e.status===501){
+   if(ME&&ME.isRoot)qqCfgDlg(go);
+   else toast('请联系 ROOT 在应用内配置 QQ 登录','w');
+   return;}
+  toast(e.message,'e');
+ }
 }
 /* 从 /me 补齐详情页要用的绑定信息（/status 的 identity 不含这两项） */
 async function meSync(){
@@ -885,10 +963,10 @@ function viewDetail(){
    <button class="mini" id="passTglBtn">${showPass?'关':'开'}</button>
    ${!ME.isRoot?`<button class="mini p" id="chpassBtn">修改</button>`:''}</div>
   <div class="kv"><span>秘钥</span><code>${ME.key?'（已设置）':(ME.keyUsed?'（已使用）':'（无秘钥）')}</code></div>
-  <div class="kv"><span>绑定QQ</span><code>${ME.qq?`已绑定-${esc(ME.qq.nickname||'QQ 未设昵称')}`:'未绑定-前往绑定'}</code>
-   ${!ME.qq&&caps().features.oauth&&caps().features.oauth.enabled?`<button class="mini p" id="dQqBindBtn">前往绑定</button>`:''}</div>
-  <div class="kv"><span>绑定邮箱</span><code>${ME.email?`已绑定-${esc(ME.email)}`:'未绑定-前往绑定'}</code>
-   ${caps().features.emailLogin&&caps().features.emailLogin.enabled?`<button class="mini p" id="dMailBindBtn">${ME.email?'更换':'前往绑定'}</button>`:''}</div>
+  <div class="kv"><span>绑定QQ</span><code>${ME.qq?`已绑定-${esc(ME.qq.nickname||'QQ 未设昵称')}`:`未绑定-<button class="mini p inline-btn" data-now id="dQqBindBtn">前往绑定</button>`}</code></div>
+  <div class="kv"><span>绑定邮箱</span><code>${ME.email?`已绑定-${esc(ME.email)}`:`未绑定-<button class="mini p inline-btn" data-now id="dMailBindBtn">前往绑定</button>`}</code>
+   ${ME.email?`<button class="mini" data-now id="dMailBindBtn">更换</button>`:''}</div>
+  ${ME.isRoot&&caps().features.oauth&&caps().features.oauth.enabled?`<div class="kv"><span>QQ登录</span><code>AppID / AppKey</code><button class="mini" data-now id="dQqCfgBtn">配置</button></div>`:''}
  </div>
  <div class="card">
   <div class="danger">!!!点击后将取消登录状态!!!</div>
@@ -1197,7 +1275,8 @@ function arm2(el,fn,ev,onArm){
 function on(sel,fn){
  document.querySelectorAll(sel).forEach(el=>el.onclick=ev=>{
   const t=ev.target.closest(sel);if(!t)return;
-  arm2(t,fn,ev);
+  /* 绑定/更换这类入口单击即生效，不走危险操作的二次确认高光 */
+  if(t.hasAttribute('data-now'))fn(t,ev);else arm2(t,fn,ev);
  });
 }
 function bindLogout(){
@@ -1230,6 +1309,7 @@ function bind(){
  on('#mailBindBtn',()=>mailDlg(true));
  on('#qqBindBtn',()=>oauthStart('qq',true));
  on('#dQqBindBtn',()=>oauthStart('qq',true));
+ on('#dQqCfgBtn',()=>qqCfgDlg());
  on('#dMailBindBtn',()=>mailDlg(true));
  on('[data-pfx]',b=>pfxDlg(b.dataset.pfx,b.dataset.cur));
  on('[data-pfxdel]',b=>pfxDel(b.dataset.pfxdel));
@@ -1565,6 +1645,7 @@ $('#homeBtn').onclick=()=>{closeSide();page='home';render();};
 window.addEventListener('resize',alignFixed);
 (async()=>{
  loadCaps();
+ beVer();
  loadUpdateTxt();
  const ok=await verifyOnce();render();
  loopTimer=setTimeout(loop,nextDelay(ok));
