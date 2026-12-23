@@ -1,5 +1,5 @@
 {
-  "v": 9,
+  "v": 10,
   "primitives": {
     "pickImage": {
       "size": 256,
@@ -31,32 +31,6 @@
       "quality": 0.88,
       "maxKB": 64
     },
-    "emailLogin": {
-      "enabled": true,
-      "default": "插件式：页面直连国内免费接口，不经云端服务端出网",
-      "channels": [
-        "AA1_MAIL_URL",
-        "AA1_QQMAIL_URL",
-        "SPUG_TPL",
-        "QINGNING_URL",
-        "ONLYID_ID+ONLYID_SECRET",
-        "PUSHPLUS_TOKEN",
-        "YESAPI_APP_KEY",
-        "MAIL_HTTP_URL"
-      ],
-      "cooldownSec": 30,
-      "note": "仅国内通道，客户端串行互备；默认不配任何环境变量。配 MAIL_SERVER_SEND=1 才走服务端通道（邮箱登录需要）。",
-      "mode": "client-plugin"
-    },
-    "oauth": {
-      "enabled": true,
-      "providers": [
-        "qq"
-      ],
-      "mode": "authorization_code + ticket-poll",
-      "note": "ROOT 在「我的 → 详情 → QQ 登录配置」填 AppID/AppKey 即启用；弹窗会显示后端版本便于确认 app.js 已更新",
-      "inlineConfig": true
-    },
     "prefix": {
       "enabled": true,
       "limits": {
@@ -65,16 +39,6 @@
         "3": 64
       },
       "unit": "Unicode 码点，中文算 1 字符"
-    },
-    "qqAvatar": {
-      "size": 256,
-      "quality": 0.88,
-      "maxKB": 64,
-      "note": "QQ 头像先按此参数在端上压缩，再走 /avatar 入库"
-    },
-    "qqLogin": {
-      "display": "QQ名称",
-      "note": "QQ互联不返回真实QQ号，绑定后一律显示昵称"
     }
   }
 }
