@@ -364,18 +364,39 @@ function fetchOne(u){
    .catch(e=>{clearTimeout(to);rej(e);});
  });
 }
+function manVerOf(t){
+ const m=String(t||'').match(/^\s*version\s*=\s*(\d+(?:\.\d+)*)/im);
+ return m?m[1]:'0';
+}
+function manCmp(a,b){
+ const x=manVerOf(a).split('.').map(n=>parseInt(n,10)||0),y=manVerOf(b).split('.').map(n=>parseInt(n,10)||0);
+ for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p<q?-1:1;}return 0;
+}
+/* 同源 /api/update 读 raw 真源，一到即定案；它挂了才在其它源里按 version 取最新。
+   CDN 缓存的旧快照（version=2.21.15）不再有机会抢答。 */
 function fetchManifest(){
  return new Promise(resolve=>{
-  let left=UPDATE_SOURCES.length,done=false;
-  UPDATE_SOURCES.forEach(u=>{
-   fetchOne(u).then(t=>{if(!done){done=true;resolve(t);}})
-    .catch(()=>{}).then(()=>{if(--left===0&&!done){done=true;resolve(null);}});
+  let best=null,left=UPDATE_SOURCES.length,done=false;
+  const finish=()=>{if(!done){done=true;resolve(best);}};
+  UPDATE_SOURCES.forEach((u,i)=>{
+   fetchOne(u).then(t=>{
+    if(i===0){if(!done){done=true;resolve(t);}return;}
+    if(!done&&(!best||manCmp(t,best)>0))best=t;
+   }).catch(()=>{}).then(()=>{if(--left===0)finish();});
   });
+  setTimeout(finish,4000);
  });
 }
 async function loadUpdateTxt(){
  try{const t=await fetchManifest();if(!t)return false;const o={};
-  t.split(/\r?\n/).forEach(ln=>{const m=ln.match(/^\s*(version|url)\s*=\s*(.+?)\s*$/i);if(m)o[m[1].toLowerCase()]=m[2];});
+  t.split(/[;\r\n]/).forEach(ln=>{const m=ln.match(/^\s*(version|url)\s*=\s*(.+?)\s*$/i);if(m)o[m[1].toLowerCase()]=m[2];});
+  /* 陈旧快照防线：同源挂了、只剩 CDN 旧缓存时，宁可显示「—」也不显示 2.21.15。
+     清单必须带 apkSha256/apkSize 且与已显示的 WEB_VER 不倒退。 */
+  const stale=(v)=>{
+   if(!/^\d+(\.\d+){1,2}$/.test(String(v||'')))return true;
+   return WEB_VER?manCmp(v,WEB_VER)<0:false;
+  };
+  if(o.version&&stale(o.version))return false;
   if(o.version)WEB_VER=o.version;
   if(o.url){APK_URL=o.url;UP_READY=true;}
   const e=document.getElementById('fver');if(e)e.textContent=WEB_VER||'—';
@@ -389,9 +410,21 @@ async function call(p,b){let r;
  catch(e){throw new Error('网络已断开');}
  const ct=r.headers.get('content-type')||'';if(!ct.includes('json'))throw new Error('后端未连接（HTTP '+r.status+'）');
  const j=await r.json().catch(()=>({err:'返回格式错误'}));if(j&&j.ok)return j;if(!r.ok)throw new Error((j&&j.err)||'请求失败（HTTP '+r.status+'）');if(j&&j.err)throw new Error(j.err);return j;}
-function toast(m,t,ms){const d=document.createElement('div');d.className='msg '+(t||'s');
- d.style.cssText='position:fixed;left:14px;right:14px;top:calc(env(safe-area-inset-top) + 12px);z-index:99;margin:0;box-shadow:0 8px 30px rgba(0,0,0,.5);animation:dlgIn .22s ease both';
- d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),ms||2500);}
+let toastBox=null;
+/* 顶部提示统一进一个纵向容器：连续来几条按序往下排，不再叠在同一坐标 */
+function toast(m,t,ms){
+ let box=toastBox;
+ if(!box||!box.isConnected){
+  box=document.createElement('div');box.id='toastBox';
+  box.style.cssText='position:fixed;left:14px;right:14px;top:calc(env(safe-area-inset-top) + 12px);z-index:99;display:flex;flex-direction:column;gap:8px;pointer-events:none';
+  document.body.appendChild(box);toastBox=box;
+ }
+ const d=document.createElement('div');d.className='msg '+(t||'s');
+ d.style.cssText='margin:0;box-shadow:0 8px 30px rgba(0,0,0,.5);animation:dlgIn .22s ease both';
+ d.textContent=m;box.appendChild(d);
+ while(box.children.length>3)box.firstChild.remove();
+ setTimeout(()=>{d.style.transition='opacity .25s';d.style.opacity='0';setTimeout(()=>d.remove(),260);},ms||2500);
+}
 function fmt(ts){if(!ts)return'';const d=new Date(ts),p=n=>String(n).padStart(2,'0');return`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;}
 function copy(t){navigator.clipboard?.writeText(t).then(()=>toast('已复制')).catch(()=>toast('复制失败，请长按选中','w'));}
 function closeModal(){$('#modal').innerHTML='';}
