@@ -1,0 +1,44 @@
+{
+  "v": 10,
+  "primitives": {
+    "pickImage": {
+      "size": 256,
+      "quality": 0.88,
+      "maxKB": 64,
+      "format": "webp"
+    },
+    "pickFile": {
+      "maxKB": 256
+    },
+    "toast": {},
+    "vibrate": {
+      "ms": 30
+    },
+    "clipboard": {},
+    "openUrl": {},
+    "httpGet": {
+      "maxKB": 256
+    },
+    "readConf": {},
+    "writeHot": {
+      "maxKB": 64
+    },
+    "version": {}
+  },
+  "features": {
+    "avatar": {
+      "size": 256,
+      "quality": 0.88,
+      "maxKB": 64
+    },
+    "prefix": {
+      "enabled": true,
+      "limits": {
+        "1": 5,
+        "2": 8,
+        "3": 64
+      },
+      "unit": "Unicode 码点，中文算 1 字符"
+    }
+  }
+}
