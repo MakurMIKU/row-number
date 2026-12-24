@@ -9,7 +9,7 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 :root{--cw:100vw;--cl:0px;--sideL:61.8%;--sideW:38.2%;--bg:#0a1113;--card:#101c1f;--card2:#16282b;--line:#213c3e;--txt:#eaf7f6;--sub:#89a8a8;--pri:#39C5BB;--pri2:#209C94;--priL:#7fe6dc;--ok:#25c281;--warn:#ffb43d;--bad:#ff5a6e;--gold:#ffd166;--ease:cubic-bezier(.4,0,.2,1)}
-body{background:var(--bg);color:var(--txt);font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;padding:env(safe-area-inset-top) 14px calc(env(safe-area-inset-bottom) + 16px);max-width:720px;margin:0 auto;min-height:100vh;transition:padding .3s var(--ease)}
+body{background:var(--bg);color:var(--txt);font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;padding:env(safe-area-inset-top) 14px calc(env(safe-area-inset-bottom) + 16px);max-width:var(--fw,720px);margin:0 auto;min-height:100vh;transition:padding .3s var(--ease)}
 body.withbar{padding-bottom:calc(env(safe-area-inset-bottom) + 78px)}
 body.netoff{padding-top:calc(env(safe-area-inset-top) + 32px)}
 body.home:after{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
@@ -517,6 +517,101 @@ try{const v=localStorage.getItem('mkq_vol');if(v!==null)vol=Math.max(0,Math.min(
  vibOn=localStorage.getItem('mkq_vib')!=='0';flashOn=localStorage.getItem('mkq_flash')!=='0';
  const f=localStorage.getItem('mkq_armfade');if(f!==null&&/^\d+$/.test(f))armFade=Math.min(1000,Number(f));}catch(e){}
 function savePref(){try{localStorage.setItem('mkq_vol',String(vol));localStorage.setItem('mkq_vib',vibOn?'1':'0');localStorage.setItem('mkq_flash',flashOn?'1':'0');localStorage.setItem('mkq_armfade',String(armFade));}catch(e){}}
+
+/* ===== 字体大小：按比例缩放，填宽度（280-560 px，默认 360） ===== */
+const FONT_DEF=360,FONT_MIN=280,FONT_MAX=560;
+let fontW=FONT_DEF;
+try{const f=localStorage.getItem('mkq_fontw');if(f&&/^\d+$/.test(f))fontW=Math.max(FONT_MIN,Math.min(FONT_MAX,Number(f)));}catch(e){}
+function saveFontW(){try{localStorage.setItem('mkq_fontw',String(fontW));}catch(e){}}
+function fontScale(){return fontW/FONT_DEF;}
+function applyFontScale(){
+ const s=fontScale();
+ try{document.documentElement.style.zoom=String(s);}catch(e){}
+ const rt=document.documentElement.style;
+ rt.setProperty('--fscale',String(s));
+ rt.setProperty('--fw',(720/s).toFixed(1)+'px');   /* 缩放后不撑出屏幕 */
+ try{document.cookie='mkq_fscale='+s.toFixed(3)+';path=/;max-age=31536000';}catch(e){}
+}
+applyFontScale();
+function fontWDlg(){
+ modal(`<h3>字体大小（填宽度 px）</h3>
+  <div class="danger">按比例缩放 · 范围 ${FONT_MIN}-${FONT_MAX} px · 默认 ${FONT_DEF} px · 特殊元素按比例缩放</div>
+  <input id="fontWIn" type="text" inputmode="numeric" autocomplete="off" value="${fontW}">
+  <div class="row"><button class="btn ghost" id="cNo">取消</button><button class="btn ok" id="cYes">确认</button></div>`);
+ const inp=$('#fontWIn');
+ inp.oninput=()=>{const c=inp.value.replace(/\D/g,'');if(c!==inp.value)inp.value=c;};
+ $('#cNo').onclick=closeModal;
+ $('#cYes').onclick=()=>{
+  const n=Number(inp.value.replace(/\D/g,'')||FONT_DEF);
+  if(n<FONT_MIN||n>FONT_MAX){toast('需在 '+FONT_MIN+'-'+FONT_MAX+' px 之间','e');return;}
+  fontW=n;saveFontW();applyFontScale();closeModal();render();toast('字体已按比例缩放至 '+fontW+'px');
+ };
+}
+/* ===== 当前状态码：包含本端所有「有选项」的改动值 =====
+   两端自适应：网页端没有悬浮球选项，码里就不含 FLT；同一份码可跨端互导。 */
+function stateObj(){
+ const o={vol:vol,vib:vibOn?1:0,flash:flashOn?1:0,arm:armFade,font:fontW};
+ if(typeof FLT!=='undefined'){
+  o.flt={};for(const k of Object.keys(FLT_DEF))o.flt[k]=FLT[k];
+ }
+ return o;
+}
+function stateCheck(t){let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))>>>0;return h.toString(36);}
+function stateCode(){
+ const j=JSON.stringify(stateObj());
+ let b='';try{b=btoa(unescape(encodeURIComponent(j)));}catch(e){b=btoa(j);}
+ return 'MKQ1.'+b+'.'+stateCheck(b);
+}
+function stateParse(c){
+ const m=/^MKQ1\.([A-Za-z0-9+/=]+)\.([a-z0-9]+)$/.exec(String(c||'').trim());
+ if(!m||stateCheck(m[1])!==m[2])return null;
+ try{return JSON.parse(decodeURIComponent(escape(atob(m[1]))));}catch(e){try{return JSON.parse(atob(m[1]));}catch(e2){return null;}}
+}
+function stateApply(o){
+ if(!o||typeof o!=='object')return false;
+ const num=(v,d,lo,hi)=>{const n=Number(v);return isFinite(n)?Math.max(lo,Math.min(hi,n)):d;};
+ vol=num(o.vol,60,0,100);vibOn=o.vib!==0;flashOn=o.flash!==0;
+ armFade=Math.round(num(o.arm,150,0,1000));fontW=Math.round(num(o.font,FONT_DEF,FONT_MIN,FONT_MAX));
+ savePref();saveFontW();applyFontScale();applyArmFade();
+ if(typeof FLT!=='undefined'&&o.flt&&typeof o.flt==='object'){
+  const F=Object.assign({},FLT_DEF);
+  const dd={alpha:[0,100],r:[10,500],idle:[0,10000],fade:[0,1000]};
+  for(const k of Object.keys(FLT_DEF)){
+   if(!(k in o.flt))continue;
+   const v=o.flt[k];
+   if(dd[k])F[k]=Math.round(num(v,FLT_DEF[k],dd[k][0],dd[k][1]));
+   else if(k==='mode')F[k]=(v==='fixed'||v==='edge')?v:FLT_DEF[k];
+   else if(k==='callPref')F[k]=(v===1||v===2)?v:FLT_DEF[k];
+   else if(k==='x'||k==='y')F[k]=(v===null||v===undefined)?null:num(v,null,-100000,100000);
+   else F[k]=!!v;
+  }
+  FLT=F;
+  try{saveFLT();applyFloatVars();applyArmFade();pushFloatConfig();applyFloat();}catch(e){}
+ }
+ return true;
+}
+function stateCopyDlg(){
+ modal(`<h3>当前状态码</h3>
+  <div class="danger">包含本端所有可改动的设置值</div>
+  <textarea id="stOut" rows="4" readonly style="width:100%;font-size:11px;word-break:break-all"></textarea>
+  <div class="row"><button class="btn ok" id="stCopy">复制</button><button class="btn ghost" id="stNo">关闭</button></div>`);
+ const t=$('#stOut');if(t)t.value=stateCode();
+ $('#stNo').onclick=closeModal;
+ $('#stCopy').onclick=()=>{copy(stateCode());};
+}
+function stateImportDlg(){
+ modal(`<h3>导入状态码</h3>
+  <div class="danger">整份覆盖本端所有可改动设置值</div>
+  <textarea id="stIn" rows="4" placeholder="粘贴 MKQ1. 开头的状态码" style="width:100%;font-size:11px"></textarea>
+  <div class="row"><button class="btn ok" id="stGo">导入</button><button class="btn ghost" id="stNo">取消</button></div>`);
+ $('#stNo').onclick=closeModal;
+ $('#stGo').onclick=()=>{
+  const o=stateParse($('#stIn').value);
+  if(!o){toast('状态码无效或已损坏','e');return;}
+  stateApply(o);closeModal();render();toast('状态码已导入');
+ };
+}
+
 function applyArmFade(){document.documentElement.style.setProperty('--armFade',armFade+'ms');}
 applyArmFade();
 /* 「稍后」只压当前这一次叫号：用 pending 的类型+时间戳做身份，新一轮叫号 at 变化即失效 */
@@ -719,6 +814,12 @@ function settingsHTML(){
    <div class="setrow"><span>震动开关</span><button class="sw ${vibOn?'on':''}" id="vibBtn">${vibOn?'开':'关'}</button></div>
    <div class="setrow"><span>页面闪烁</span><button class="sw ${flashOn?'on':''}" id="flashBtn">${flashOn?'开':'关'}</button></div>
    <div class="setrow"><span>高光渐隐时间</span><button class="numbox" id="armFadeBtn">${armFade} ms</button></div>
+   <div class="setrow"><span>字体大小</span><button class="numbox" id="fontWBtn">${fontW} px</button></div>
+   <div class="subbox">按比例缩放，填宽度（${FONT_MIN}-${FONT_MAX} px，默认 ${FONT_DEF} px）· 特殊元素按比例缩放</div>
+  </div>
+  <div class="sbox"><h3>状态码</h3>
+   <div class="subbox">当前状态码包含本端所有可改动的设置值</div>
+   <div class="setrow"><span>当前状态码</span><button class="numbox sm" id="stCopyBtn" data-now>复制</button><button class="numbox sm" id="stImportBtn" data-now>导入</button></div>
   </div>
   <div class="sbox"><h3>帮助</h3>
    <div class="helpbox">注意事项<br>该项目较为依赖网络稳定性，如若有使用不便，请予以理解。</div>
@@ -1577,6 +1678,9 @@ function bind(){
  on('#vibBtn',()=>{vibOn=!vibOn;savePref();render();});
  on('#flashBtn',()=>{flashOn=!flashOn;savePref();render();});
  on('#armFadeBtn',armFadeDlg);
+ on('#fontWBtn',fontWDlg);
+ on('#stCopyBtn',stateCopyDlg);
+ on('#stImportBtn',stateImportDlg);
  const vr=$('#volRange');if(vr)vr.oninput=e=>{vol=Number(e.target.value);savePref();const v=$('#volVal');if(v)v.textContent=vol+'%';};
  on('#takeBtn',async b=>guard(async()=>{b.disabled=true;try{const j=await call('/take',{});toast('取号成功！你是 '+j.no+' 号');await refresh();render();}catch(e){toast(e.message,'e');b.disabled=false;}}));
  on('#toggleBtn',()=>guard(async()=>{const j=await call('/admin/toggle',{});ST.open=j.open;render();},2));
