@@ -983,9 +983,27 @@ async function avForceRefresh(){
  }
  render();
 }
-/* ===== 头像管理：不改服务端，用现有「用户名.png」逐项拉取 ===== */
+/* ===== 头像管理：与「我的」页共用同一份文本主链 =====
+   之前栏目走 /avatar/<u>.png 读 av/<hash>.json，而我的页走 用户名.txt，
+   两份数据不同步 → 我的页正常、卡片却永远"数据损坏"。 */
 let AVADMIN={ready:false,busy:false,list:[],at:0};
+function avIngest(u,t,meta){
+ const x=avUnpack(t||'');
+ const mt=String((x&&x.mime)||((meta&&meta.type)?'image/'+meta.type:'image/webp')).split('/')[1]||'webp';
+ if(x&&!x.invalid){
+  avTxtSet(u,t);avSetCache(u,x.data);avResetShow(u);
+  return {user:u,type:mt,data:x.data,size:x.size,valid:true,why:x.why};
+ }
+ avTxtClear(u);avSetCache(u,'');avResetShow(u);
+ return {user:u,invalid:true,why:(x&&x.why)||(meta&&meta.why)||'文本格式无效',
+   size:(x&&x.size)||(meta&&meta.size)||0,type:mt,data:''};
+}
 async function avFetchOne(u){
+ /* 单项刷新也走「用户名.txt」；服务端明确无文件才回落旧的 .png 字节链 */
+ const t=await avPullText(u);
+ if(t)return avIngest(u,t);
+ if(t===null){avTxtClear(u);avSetCache(u,'');avResetShow(u);}
+ else{const lt=avTxtRaw(u);if(lt){const x=avUnpack(lt);if(x&&!x.invalid)return avIngest(u,lt);}return null;}
  try{
   const r=await fetch(avFileUrl(u),{cache:'no-store',credentials:'same-origin'});
   if(!r.ok){
@@ -1005,11 +1023,13 @@ async function loadAvatarAdmin(){
  if(AVADMIN.busy||!ME||ME.level<2)return;
  AVADMIN.busy=true;
  try{
-  const j=await call('/admin/users');
-  const us=(j.list||[]).map(x=>x.user);
-  if(ME.user&&us.indexOf(ME.user)<0)us.unshift(ME.user);
+  const j=await call('/avatar/files');           /* 与「拉取文件」同一个真源 */
   const out=[];
-  for(const u of us){const x=await avFetchOne(u);if(x)out.push(x);}
+  for(const f of (j.list||[])){
+   const u=String(f.user||String(f.name||'').replace(/\.txt$/i,''));
+   if(!u)continue;
+   out.push(avIngest(u,f.text,f));
+  }
   AVADMIN.list=out;AVADMIN.at=Date.now();
   avStamp=AVADMIN.at;
  }catch(e){/* 保留上一帧 */}
@@ -1058,9 +1078,10 @@ async function avPullAll(){
   const list=j.list||[];
   let ok=0,bad=0;
   for(const f of list){
-   if(f.text&&avUnpack(f.text)&&!avUnpack(f.text).invalid){avTxtSet(f.user,f.text);avResetShow(f.user);ok++;}
-   else{const t=await avPullText(f.user);if(t){avTxtSet(f.user,t);avResetShow(f.user);ok++;}
-     else{if(t===null){avTxtClear(f.user);avSetCache(f.user,'');}bad++;}}
+   const u=String(f.user||String(f.name||'').replace(/\.txt$/i,''));
+   if(!u){bad++;continue;}
+   const x=avIngest(u,f.text,f);
+   if(!x.invalid)ok++;else bad++;
   }
   AVADMIN.at=Date.now();
   await loadAvatarAdmin();
