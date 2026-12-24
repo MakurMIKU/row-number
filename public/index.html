@@ -297,6 +297,57 @@ textarea.bedit:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(57,197,18
 .avinfo .nm{font-size:24px;font-weight:800;letter-spacing:.5px;word-break:break-all}
 .avinfo .rl{display:inline-block;margin-top:8px;font-size:12.5px;font-weight:700;color:var(--priL);background:rgba(57,197,187,.14);border:1px solid rgba(57,197,187,.32);padding:4px 12px;border-radius:999px}
 .avops{display:flex;gap:8px;margin-top:10px}
+/* ===== 头像管理：与公告同款两栏，左下删除 / 右下刷新 ===== */
+.avcard{min-height:172px;padding-bottom:42px;cursor:default}
+.avcard:hover{border-color:var(--line)}
+.avthumb{width:100%;height:88px;border-radius:9px;overflow:hidden;background:rgba(57,197,187,.08);display:flex;align-items:center;justify-content:center;flex:none}
+.avthumb img{width:100%;height:100%;object-fit:contain;display:block}
+.avfail{display:none;position:absolute;color:var(--sub);font-size:11px;letter-spacing:1px}
+.avthumb{position:relative}
+.avthumb .avfail.on{display:block}
+.avthumb canvas,.avimg canvas{width:100%;height:100%;object-fit:contain;display:block}
+.avcard{min-height:196px}
+.avdiag{font-size:10px;line-height:1.35;color:var(--sub);margin-top:3px;word-break:break-all;padding-right:2px}
+.avdiag.bad{color:#ff8f8f}
+.avdiag.ok{color:#57d6b4}
+.avreup{display:inline-block;margin-top:4px;padding:3px 8px;font:600 10px inherit;letter-spacing:.5px;
+ border:1px solid rgba(57,197,187,.5);border-radius:7px;background:rgba(57,197,187,.1);color:#8ff0e2}
+.avcard.avbad{border-color:rgba(255,120,120,.4)}
+.avpull{float:right;margin-top:2px;padding:5px 11px;font:600 11px inherit;letter-spacing:.6px;
+ border:1px solid rgba(57,197,187,.5);border-radius:9px;background:rgba(57,197,187,.1);color:#8ff0e2;cursor:pointer}
+.avpull:active{transform:scale(.95)}
+.avpull[disabled]{opacity:.45;cursor:default}
+.avbig{width:100%;max-height:62vh;display:flex;align-items:center;justify-content:center;
+ border-radius:12px;background:rgba(57,197,187,.07);overflow:hidden;padding:8px}
+.avbig img{max-width:100%;max-height:58vh;object-fit:contain;border-radius:8px;display:block}
+.avthumb canvas{width:100%;height:100%;object-fit:contain}
+.avimg canvas{position:absolute;inset:0;border-radius:50%;z-index:1}
+.avcard .bname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;word-break:normal;font-size:13px;padding-right:0}
+.avcard .bdel{left:7px;right:auto;width:auto;height:27px;padding:0 10px;font:600 11px inherit;letter-spacing:.5px}
+.avrefr{position:absolute;right:7px;bottom:7px;height:27px;padding:0 10px;display:flex;align-items:center;justify-content:center;
+ border:1px solid rgba(57,197,187,.42);border-radius:9px;background:rgba(57,197,187,.1);color:var(--priL);
+ font:600 11px inherit;letter-spacing:.5px;cursor:pointer;transition:.2s}
+.avrefr:active{transform:scale(.95)}.avrefr:hover{background:rgba(57,197,187,.2)}
+.bempty{color:var(--sub);font-size:13px}
+textarea.bedit{width:100%;min-height:230px;padding:13px 14px;border-radius:12px;border:1px solid var(--line);
+ background:#0c181a;color:var(--txt);font-size:15px;line-height:1.7;outline:none;font-family:inherit;resize:vertical}
+textarea.bedit:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(57,197,187,.14)}
+.bfab{position:fixed;right:18px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:6;display:flex;gap:9px}
+.bfab button{width:46px;height:46px;border-radius:15px;border:1px solid var(--line);background:var(--card);
+ color:var(--priL);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 6px 22px rgba(0,0,0,.45);padding:0}
+.bfab button:active{transform:scale(.94)}.bfab button.done{border-color:var(--pri);background:var(--pri);color:#04201f}
+.bfab .ic{width:21px;height:21px}
+
+/* 头像：圆形小图 + 占位首字母，上传前统一压到 96px */
+.avbox{display:flex;align-items:center;gap:14px;padding:6px 2px 4px}
+.avimg{position:relative;flex:0 0 56px;width:56px;height:56px;border-radius:50%;overflow:hidden;background:rgba(57,197,187,.14);border:1px solid rgba(57,197,187,.32);cursor:pointer}
+.avimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;z-index:1}
+.avph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:var(--priL)}
+.avinfo{min-width:0}
+.avinfo .nm{font-size:24px;font-weight:800;letter-spacing:.5px;word-break:break-all}
+.avinfo .rl{display:inline-block;margin-top:8px;font-size:12.5px;font-weight:700;color:var(--priL);background:rgba(57,197,187,.14);border:1px solid rgba(57,197,187,.32);padding:4px 12px;border-radius:999px}
+.avops{display:flex;gap:8px;margin-top:10px}
+
 </style></head><body>
 <div id="offlineBar" style="display:none;position:fixed;top:0;left:var(--cl,0px);right:auto;width:var(--cw,100%);z-index:98;background:#c0392b;color:#fff;font-size:12px;text-align:center;padding:6px 10px"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 17.5a4 4 0 0 1 .3-8A6 6 0 0 1 18 10a3.5 3.5 0 0 1 .4 7.5H6.5Z"/><path d="M3.5 3.5 20.5 20.5"/></svg> 网络已断开 · 当前为本地界面，操作暂不可用</div>
 <div class="hd" id="ahd" style="display:none"><button class="homebtn" id="homeBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 3.5 20.5 11"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-6h4v6"/></svg></button><div class="logo"><i><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a3 3 0 0 0 0 6v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a3 3 0 0 0 0-6Z"/><path d="M12 5v2M12 10v1M12 13v1M12 18v2"/></svg></i> 取号排队</div><span class="pill off" id="pill"><b></b><span>连接中…</span></span></div>
@@ -716,9 +767,147 @@ function avCached(u){
 function avSetCache(u,d){
  try{d?localStorage.setItem(avCacheKey(u),d):localStorage.removeItem(avCacheKey(u));}catch(e){}
 }
+/* 显示一律走「程序解码后的 dataURL」：由持久化文本算出，view 生成时就带在 img src 上。
+   根因：paint() 每次重绘都会 el.innerHTML=z.innerHTML，把 onerror 改 src / append canvas
+   这类 DOM 副作用全部复原 → img 反复重试 → 破图标一闪一闪，画布也活不过一帧。 */
+let avStamp=0;
+let AVST={};                     /* u -> {stage,data,why}；只存状态，不存 DOM */
+function avState(u){return AVST[u]||{stage:'url',data:'',why:''};}
+function avSetState(u,o){AVST[u]=o;if(typeof render==='function')render();}
+/* 数据换掉后必须把旧的 fail/canvas 状态清掉，否则 avThumbHTML 永远返回"预览失败" */
+function avResetShow(u){AVST[u]={stage:'url',data:'',why:''};}
+/* 不加 ?t=：托管平台只对无 query 的 /api/avatar/xxx.png 正确转发，带参那条会 404。
+   缓存新鲜度靠 fetch 的 no-store + 服务端 ETag，刷新由 data-at 触发重绘。 */
+function avShowUrl(u){return avFileUrl(u);}
+/* 按状态算 src：文本/缓存里的合法 dataURL 优先，完全没有才退回 URL */
+function avSrc(u){
+ /* 本地持久内存与缓存都来自服务端拉取；服务端明确 404 时 avPullText 已清掉，
+    所以这里不会再出现"只有 APP 有图、网页没有"的假显示 */
+ const d=avTxtData(u)||avCached(u);
+ return d||avShowUrl(u);
+}
 function avUrl(){
  if(!ME||!ME.user)return '';
- return avCached(ME.user)||avFileUrl(ME.user);
+ return avSrc(ME.user);
+}
+/* 最后一条路：不依赖 <img> 解码，直接 fetch 字节 → createImageBitmap → 画到 canvas。
+   WebView 即使拦掉 img 子资源，只要 fetch 通就一定能显示。 */
+async function avCanvasFallback(el,u){
+ if(!u||!el||!el.parentNode)return false;
+ const box=el.parentNode;
+ try{
+  const r=await fetch(avFileUrl(u),{cache:'no-store',credentials:'same-origin'});
+  if(!r.ok||typeof r.arrayBuffer!=='function')return false;
+  const ab=await r.arrayBuffer();
+  const mime=avMime((r.headers&&r.headers.get)?r.headers.get('content-type'):'',new Uint8Array(ab));
+  if(!mime||typeof createImageBitmap!=='function'||typeof Blob==='undefined')return false;
+  const bmp=await createImageBitmap(new Blob([ab],{type:mime}));
+  const cv=document.createElement('canvas');
+  const side=Math.max(56,Math.min(256,box.clientWidth||56));
+  cv.width=side;cv.height=Math.max(56,Math.min(256,box.clientHeight||side));
+  const cx=cv.getContext&&cv.getContext('2d');
+  if(!cx)return false;
+  cx.drawImage(bmp,0,0,cv.width,cv.height);
+  if(bmp.close)bmp.close();
+  const old=box.querySelector('canvas.avcv');if(old)old.remove();
+  cv.className='avcv';box.appendChild(cv);
+  el.style.display='none';
+  const f=box.querySelector('.avfail');if(f)f.classList.remove('on');
+  return true;
+ }catch(e){return false;}
+}
+/* img 加载失败：URL → 本地缓存 → 画布兜底；三条全挂才提示 */
+function avImgFail(el,u){
+ if(!el||!u)return;
+ const st=avState(u);
+ if(st.stage==='url'){avSetState(u,{stage:'cache',data:avCached(u),why:'URL 未渲染'});return;}
+ if(st.stage==='cache'){
+  avSetState(u,{stage:'canvas',data:'',why:'缓存未渲染'});
+  avCanvasFallback(el,u).then(ok=>{
+   if(ok)return;
+   avSetState(u,{stage:'fail',data:'',why:'URL/缓存/画布均未渲染'});
+  });
+  return;
+ }
+ if(st.stage!=='fail')avSetState(u,{stage:'fail',data:'',why:'URL/缓存/画布均未渲染'});
+}
+/* 头像字节 → 确定可用的 dataURL。
+   .png 只是对外寻址后缀，不是强制格式：真实内容按响应头或魔数识别
+   （webp/jpeg/png 都行），自己 base64 编码，不依赖 WebView 的 blob.type 与 FileReader。 */
+function avMime(ct,b){
+ let m=String(ct||'').split(';')[0].trim().toLowerCase();
+ if(/^image\/(webp|jpeg|png|gif)$/.test(m))return m;
+ if(b[0]===0x52&&b[1]===0x49&&b[2]===0x46&&b[3]===0x46&&b[8]===0x57)return 'image/webp';
+ if(b[0]===0x89&&b[1]===0x50&&b[2]===0x4e&&b[3]===0x47)return 'image/png';
+ if(b[0]===0xff&&b[1]===0xd8)return 'image/jpeg';
+ if(b[0]===0x47&&b[1]===0x49&&b[2]===0x46)return 'image/gif';
+ return '';
+}
+/* 结构体检：魔数只证明"像"，RIFF/EOI/IEND 才证明"完整"。
+   与服务端 avStruct 同口径，坏字节不再被当成图片缓存或显示。 */
+function avStructJS(b,mime){
+ const n=b.length;const u32=i=>((b[i]|(b[i+1]<<8)|(b[i+2]<<16)|(b[i+3]<<24))>>>0);
+ const asc=(a,z)=>{let t='';for(let i=a;i<z;i++)t+=String.fromCharCode(b[i]);return t;};
+ if(n<100)return{ok:false,why:'字节过短'};
+ if(mime==='image/webp'){
+  if(!(asc(0,4)==='RIFF'&&asc(8,12)==='WEBP'))return{ok:false,why:'WEBP 头无效'};
+  if(n<20)return{ok:false,why:'WEBP 头不完整'};
+  const sz=u32(4);
+  if(sz!==n-8)return{ok:false,why:'RIFF 长度不符（声明'+sz+'，实际'+(n-8)+'）'};
+  const ch=asc(12,16);
+  if(ch!=='VP8 '&&ch!=='VP8L'&&ch!=='VP8X')return{ok:false,why:'无有效编码块'};
+  if(20+u32(16)>n)return{ok:false,why:'编码块数据不完整'};
+  return{ok:true,why:'webp '+ch.trim()};
+ }
+ if(mime==='image/jpeg'){
+  if(b[0]!==0xff||b[1]!==0xd8)return{ok:false,why:'JPEG 头无效'};
+  let e=false;for(let i=n-2;i>=Math.max(0,n-16);i--)if(b[i]===0xff&&b[i+1]===0xd9){e=true;break;}
+  return e?{ok:true,why:'jpeg'}:{ok:false,why:'JPEG 缺结束标记（尾部被截断）'};
+ }
+ if(mime==='image/png'){
+  if(!(b[0]===0x89&&b[1]===0x50&&b[2]===0x4e&&b[3]===0x47))return{ok:false,why:'PNG 头无效'};
+  return asc(n-8,n-4)==='IEND'?{ok:true,why:'png'}:{ok:false,why:'PNG 缺 IEND（尾部被截断）'};
+ }
+ return{ok:false,why:'未知格式'};
+}
+async function avFromResponse(r){
+ if(!r.ok)return null;
+ const ct=(r.headers&&r.headers.get)?(r.headers.get('content-type')||''):'';
+ const ab=await r.arrayBuffer();
+ const b=new Uint8Array(ab||0);
+ if(!b.length)return null;
+ const mime=avMime(ct,b);
+ if(!mime)return null;
+ let t='';const CH=0x8000;
+ for(let i=0;i<b.length;i+=CH)t+=String.fromCharCode.apply(null,b.subarray(i,i+CH));
+ return {mime,type:mime.split('/')[1],size:b.length,raw:b,
+   chk:avStructJS(b,mime),data:'data:'+mime+';base64,'+btoa(t)};
+}
+/* ===== 文本镜像：用户名.txt → 自身持久内存 → 程序解码显示 =====
+   文本格式 mkqav1|user|mime|base64；结构校验通过才允许进入显示链。 */
+function avTxtKey(u){return 'mkq_avtxt_'+String(u||'');}
+function avTxtRaw(u){try{return localStorage.getItem(avTxtKey(u))||'';}catch(e){return '';}}
+function avTxtSet(u,t){try{if(t)localStorage.setItem(avTxtKey(u),t);else localStorage.removeItem(avTxtKey(u));}catch(e){}}
+function avTxtClear(u){avTxtSet(u,'');}
+function avUnpack(t){
+ const m=/^mkqav1\|([^|]*)\|([^|]*)\|([A-Za-z0-9+/=]+)$/.exec(String(t||''));
+ if(!m)return null;
+ const mime=m[2];
+ if(!/^image\/(webp|jpeg|png)$/.test(mime))return null;
+ let bin;try{bin=atob(m[3]);}catch(e){return null;}
+ const b=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);
+ const chk=avStructJS(b,mime);
+ if(!chk.ok)return {invalid:true,why:chk.why,size:b.length,mime};
+ return {user:m[1],mime,data:'data:'+mime+';base64,'+m[3],size:b.length,why:chk.why};
+}
+/* 程序解码：只返回本地持久内存里已验证合法的 dataURL */
+function avTxtData(u){
+ const t=avTxtRaw(u);if(!t)return '';
+ const x=avUnpack(t);
+ return x&&!x.invalid?x.data:'';
+}
+function avTxtInfo(u){
+ const x=avUnpack(avTxtRaw(u));return x||null;
 }
 /* 每次进入 APP 请求一次头像；拿到就写缓存并刷新，404/失败就清缓存回落首字母 */
 let avBooting=false;
@@ -726,30 +915,211 @@ async function avatarBoot(){
  if(!ME||!ME.user||avBooting)return;
  const u=ME.user;avBooting=true;
  try{
-  const r=await fetch(avFileUrl(u),{cache:'no-store',credentials:'same-origin'});
-  if(!r.ok){avSetCache(u,'');if(typeof render==='function')render();return;}
-  const bl=await r.blob();
-  if(!bl||!bl.size||String(bl.type||'').indexOf('image/')!==0){avSetCache(u,'');return;}
-  const d=await new Promise(ok=>{const rd=new FileReader();rd.onload=()=>ok(String(rd.result||''));rd.onerror=()=>ok('');rd.readAsDataURL(bl);});
-  const old=avCached(u);
-  if(d&&d.indexOf('data:image/')===0){if(d!==old){avSetCache(u,d);if(typeof render==='function')render();}}
-  else avSetCache(u,'');
- }catch(e){/* 断网时保留缓存，头像照常显示 */}
+  /* 主链：账户验证后拉「用户名.txt」，写进自身持久内存，之后显示不再依赖网络子资源 */
+  const t=await avPullText(u);
+  if(t){avTxtSet(u,t);avStamp=Date.now();if(typeof render==='function')render();}
+  else if(t===null){avTxtClear(u);avSetCache(u,'');avResetShow(u);}
+  /* 兼容兜底：老资源仍可按 .png 拿一份缓存，不作为显示源 */
+  try{
+   const r=await fetch(avFileUrl(u),{cache:'no-store',credentials:'same-origin'});
+   const x=await avFromResponse(r);
+   if(x&&x.chk.ok)avSetCache(u,x.data);else avSetCache(u,'');
+  }catch(e){}
+ }catch(e){/* 断网时保留持久内存里的文本，头像照常显示 */}
  finally{avBooting=false;}
 }
+/* 拉取单个文本文件；失败返回 ''，绝不编造 */
+async function avPullText(u){
+ try{
+  const r=await fetch(API+'/avatar/text?u='+encodeURIComponent(u),{cache:'no-store',credentials:'same-origin'});
+  /* 404 / 接口不存在：服务端明确没有这份文件，本地残留必须清掉，
+     否则 APP 会拿旧 localStorage 冒充头像，看起来"能显示"却和网页/服务端不一致 */
+  if(r.status===404||r.status===501||r.status===410)return null;
+  if(!r.ok)return '';
+  const t=await r.text();
+  const x=avUnpack(t);
+  return x&&!x.invalid?t:null;   /* 文本不合法也按"服务端无有效文件"处理 */
+ }catch(e){return '';}
+}
+/* 网页版：账户就绪后同样拉一份服务端文本，保证与 APP 同账户看到同一张图 */
+function avWebBoot(){if(ME&&ME.user&&typeof avatarBoot==='function')avatarBoot();}
 async function avUpload(d){
  if(!d)return;
  try{const j=await call('/avatar',{img:d});
   if(ME){ME.avatarAt=j.at||Date.now();saveMe();}
-  toast('头像已保存（'+Math.round((j.size||0)/1024)+'KB）');
-  if(ME){avSetCache(ME.user,'');await avatarBoot();}
-  render();}
- catch(e){toast(e.message,'e');}
+  if(ME){avSetCache(ME.user,'');avResetShow(ME.user);
+   const t=await avPullText(ME.user);if(t)avTxtSet(ME.user,t);else if(t===null)avTxtClear(ME.user);await avatarBoot();}
+  /* 关键：卡片在 data-dyn 动态区，render() 根本不碰它，必须显式重拉 */
+  const x=ME?await avRefreshOne(ME.user,true):null;
+  toast(x?(x.invalid?'仍损坏：'+x.why:'头像已生效（'+esc(x.type||'webp')+'）'):
+   (j.valid?'头像已保存（'+Math.round((j.size||0)/1024)+'KB），未读取到新文件':'头像未被接受'),
+   x&&!x.invalid?'s':'w');
+ }catch(e){toast(e.message||'上传失败','e');}
 }
 async function avDel(){
  try{await call('/avatar/del',{});
-  if(ME){ME.avatarAt=0;avSetCache(ME.user,'');saveMe();}
-  toast('头像已清除');render();}
+  if(ME){ME.avatarAt=0;avSetCache(ME.user,'');avTxtClear(ME.user);avResetShow(ME.user);saveMe();}
+  toast('头像已清除');if(tab==='admin')await loadAvatarAdmin();else render();}
+ catch(e){toast(e.message,'e');}
+}
+/* 我的页「刷新头像」：强制丢缓存重拉一次 */
+async function avForceRefresh(){
+ if(!ME||!ME.user){toast('请先登录','w');return;}
+ avSetCache(ME.user,'');
+ if(avBooting)await new Promise(r=>setTimeout(r,700));
+ await avatarBoot();
+ const hit=avCached(ME.user);
+ if(hit){toast('头像已刷新','s');}
+ else{
+  let why='当前无头像';
+  try{const t=await avPullText(ME.user);if(t){avTxtSet(ME.user,t);avResetShow(ME.user);
+  toast('已拉取文本文件','s');if(tab==='admin')await loadAvatarAdmin();else render();return;}
+  else if(t===null){avTxtClear(ME.user);avSetCache(ME.user,'');}}catch(e){}
+  try{const j=await call('/avatar/check?u='+encodeURIComponent(ME.user));
+   if(j.exists&&!j.valid)why='头像数据损坏：'+j.why+'，请重新上传';
+   else if(j.exists)why='服务端图片合法，但本机未能渲染';
+  }catch(e){}
+  toast(why,'w');
+ }
+ render();
+}
+/* ===== 头像管理：不改服务端，用现有「用户名.png」逐项拉取 ===== */
+let AVADMIN={ready:false,busy:false,list:[],at:0};
+async function avFetchOne(u){
+ try{
+  const r=await fetch(avFileUrl(u),{cache:'no-store',credentials:'same-origin'});
+  if(!r.ok){
+   let j={};try{j=await r.json();}catch(e){}
+   if(r.status===410)return {user:u,invalid:true,why:j.why||'结构校验未通过',
+     size:j.size||0,type:(String(j.mime||'').split('/')[1]||'webp').split(';')[0],data:''};
+   return null;
+  }
+  const x=await avFromResponse(r);
+  if(!x)return null;
+  if(!x.chk.ok)return {user:u,invalid:true,why:x.chk.why,size:x.size,type:x.type,data:''};
+  avSetCache(u,x.data);          /* 卡片与「我的」共用同一份离线兜底 */
+  return {user:u,type:x.type,data:x.data,size:x.size,valid:true,why:x.chk.why};
+ }catch(e){return null;}
+}
+async function loadAvatarAdmin(){
+ if(AVADMIN.busy||!ME||ME.level<2)return;
+ AVADMIN.busy=true;
+ try{
+  const j=await call('/admin/users');
+  const us=(j.list||[]).map(x=>x.user);
+  if(ME.user&&us.indexOf(ME.user)<0)us.unshift(ME.user);
+  const out=[];
+  for(const u of us){const x=await avFetchOne(u);if(x)out.push(x);}
+  AVADMIN.list=out;AVADMIN.at=Date.now();
+  avStamp=AVADMIN.at;
+ }catch(e){/* 保留上一帧 */}
+ finally{AVADMIN.ready=true;AVADMIN.busy=false;if(tab==='admin')loadAdmin();}
+}
+/* 缩略图完全由状态生成：paint() 重绘不会把 img/canvas 打回原形 */
+function avThumbHTML(u){
+ const st=avState(u);
+ if(st.stage==='fail')return `<span class="avfail on">预览失败</span><span class="avdiag bad">${esc(st.why||'未渲染')}</span>`;
+ if(st.stage==='canvas')return `<canvas data-avcv="${esc(u)}" width="256" height="256"></canvas><span class="avfail">画布解码中</span>`;
+ const src=st.stage==='cache'&&st.data?st.data:avSrc(u);
+ return `<img src="${src}" data-avu="${esc(u)}" data-avlong="${esc(u)}" alt="" onerror="avImgFail(this,this.dataset.avu)"><span class="avfail">预览失败</span>`;
+}
+/* 每次 paint 之后重画状态为 canvas 的卡片（画布是程序解码，不依赖 <img> 子资源） */
+function avDrawCanvases(){
+ document.querySelectorAll('canvas[data-avcv]').forEach(cv=>{
+  const u=cv.dataset.avcv;if(!u||cv.dataset.done==='1')return;
+  cv.dataset.done='1';
+  avCanvasFallback({parentNode:cv.parentNode,style:{},dataset:{}},u).then(ok=>{
+   if(!ok)avSetState(u,{stage:'fail',data:'',why:'画布解码失败'});
+  });
+ });
+}
+function avAdminHTML(){
+ let g='';
+ if(!AVADMIN.ready)g='<div class="empty">加载中…</div>';
+ else if(!AVADMIN.list.length)g='<div class="empty">暂无头像</div>';
+ else g=AVADMIN.list.map(x=>`<div class="bitem avcard${x.invalid?' avbad':''}">
+  <div class="bname" data-at="${Number(AVADMIN.at||0)}">${esc(x.user)}（${esc(x.type)}）</div>
+  <div class="avthumb">${x.invalid?'<span class="avfail on">数据损坏</span>':avThumbHTML(x.user)}</div>
+  <div class="bmeta">${(x.size/1024).toFixed(1)}KB</div>
+  <div class="avdiag ${x.invalid?'bad':'ok'}">${x.invalid?'损坏：'+esc(x.why):'✓ 合法 '+esc(x.why||'')}</div>
+  ${x.invalid&&ME&&x.user===ME.user?`<button class="avreup" data-now data-avup="${esc(x.user)}">重新上传</button>`:''}
+  <button class="bdel" data-now data-avdel="${esc(x.user)}" aria-label="删除">删除</button>
+  <button class="avrefr" data-now data-avrefr="${esc(x.user)}" aria-label="刷新">刷新</button>
+ </div>`).join('');
+ return `<div class="card"><h2>${ic('user')} 头像管理 <span class="n">${AVADMIN.list.length} 项</span>
+  <button class="avpull" data-now id="avPullBtn" aria-label="拉取文件">拉取文件</button></h2><div class="bgrid" id="avGrid">${g}</div></div>`;
+}
+/* 拉取图片文件夹下的所有文件：逐个收进自身持久内存，之后显示全靠程序解码 */
+async function avPullAll(){
+ if(!ME||ME.level<2){toast('需要管理员权限','w');return;}
+ const b=document.getElementById('avPullBtn');if(b)b.disabled=true;
+ try{
+  const j=await call('/avatar/files');
+  const list=j.list||[];
+  let ok=0,bad=0;
+  for(const f of list){
+   if(f.text&&avUnpack(f.text)&&!avUnpack(f.text).invalid){avTxtSet(f.user,f.text);avResetShow(f.user);ok++;}
+   else{const t=await avPullText(f.user);if(t){avTxtSet(f.user,t);avResetShow(f.user);ok++;}
+     else{if(t===null){avTxtClear(f.user);avSetCache(f.user,'');}bad++;}}
+  }
+  AVADMIN.at=Date.now();
+  await loadAvatarAdmin();
+  toast('已拉取 '+ok+' 个文件'+(bad?'，'+bad+' 个失败':''),bad?'w':'s');
+  render();
+ }catch(e){toast(e.message,'e');}
+ finally{const b2=document.getElementById('avPullBtn');if(b2)b2.disabled=false;}
+}
+/* 长按图片 → 大图预览 */
+function avBigDlg(u){
+ const d=avTxtData(u)||avCached(u);
+ const src=d||avShowUrl(u);
+ const info=avTxtInfo(u);
+ const type=info?info.mime.split('/')[1]:(AVADMIN.list.find(x=>x.user===u)||{}).type||'';
+ modal(`<h3>${ic('user')} 大图预览</h3>
+  <div class="avbig"><img src="${src}" alt="" onerror="this.style.display='none'"></div>
+  <div class="muted" style="margin:8px 0 2px">${esc(u)}${type?'（'+esc(type)+'）':''}${info?' · '+Math.round(info.size/1024*10)/10+'KB · 已缓存':' · 未缓存'}</div>
+  <div class="row"><button class="btn ghost" id="cNo">关闭</button><button class="btn g" data-now id="bigRe">重新拉取</button></div>`);
+ $('#cNo').onclick=closeModal;
+ $('#bigRe').onclick=async()=>{const t=await avPullText(u);if(t)avTxtSet(u,t);else if(t===null){avTxtClear(u);avSetCache(u,'');}
+  avResetShow(u);toast(t?'已重新拉取':'未获取到文件',t?'s':'w');closeModal();
+  if(tab==='admin')await loadAvatarAdmin();else render();};
+}
+/* 长按绑定：pointerdown 计时 550ms / 右键菜单兜底 */
+function avBindLongPress(){
+ let tm=null,el=null;
+ document.addEventListener('pointerdown',e=>{
+  const t=e.target.closest&&e.target.closest('[data-avlong]');if(!t)return;
+  el=t;tm=setTimeout(()=>{tm=null;if(el)avBigDlg(el.dataset.avlong);},550);
+ });
+ const cancel=()=>{if(tm){clearTimeout(tm);tm=null;}el=null;};
+ document.addEventListener('pointerup',cancel);
+ document.addEventListener('pointermove',e=>{if(el&&Math.abs(e.movementX||0)+Math.abs(e.movementY||0)>8)cancel();});
+ document.addEventListener('pointercancel',cancel);
+ document.addEventListener('contextmenu',e=>{const t=e.target.closest&&e.target.closest('[data-avlong]');
+  if(t){e.preventDefault();cancel();avBigDlg(t.dataset.avlong);}});
+}
+/* 单项刷新：只重拉这一个文件，随后重绘栏目 */
+async function avRefreshOne(u,quiet){
+ const x=await avFetchOne(u);
+ avStamp=Date.now();
+ AVADMIN.list=AVADMIN.list.filter(y=>y.user!==u);
+ if(x)AVADMIN.list.push(x);
+ if(u===ME.user){x&&!x.invalid?avSetCache(u,x.data):avSetCache(u,'');}
+ if(x&&!x.invalid)avResetShow(u);
+ AVADMIN.list.sort((a,b)=>String(a.user).localeCompare(String(b.user)));
+ AVADMIN.at=avStamp;
+ if(!quiet)toast(x?(x.invalid?'数据损坏：'+x.why:'已刷新 '+u+' 的头像'):'未获取到 '+u+' 的头像',x&&!x.invalid?'s':'w');
+ if(tab==='admin')loadAdmin();else render();   /* 管理页是 data-dyn 动态区，只有 loadAdmin 会重注入 */
+ return x;
+}
+/* 单项删除：服务端尚未开放删他人，先只放行自己的，绝不误删自己 */
+async function avDelOne(u){
+ if(!ME||u!==ME.user){toast('服务端尚未开放删除他人头像（待改服务端）','w');return;}
+ try{await call('/avatar/del',{});
+  ME.avatarAt=0;avSetCache(u,'');avTxtClear(u);avResetShow(u);saveMe();
+  AVADMIN.list=AVADMIN.list.filter(x=>x.user!==u);
+  AVADMIN.at=Date.now();
+  toast('头像已删除');if(tab==='admin')loadAdmin();render();}
  catch(e){toast(e.message,'e');}
 }
 /* ===== 能力配置 =====
@@ -773,7 +1143,10 @@ function mkq(name,args){
 window.__mkqCall=function(n,r){let j={};try{j=JSON.parse(r||'{}');}catch(e){}
  if(n==='readConf'){try{CAPS=JSON.parse(r||'{}');}catch(e){}if(typeof render==='function')render();}
  const q=CBQ[n];if(q){delete CBQ[n];q(j);}};
-function avPick(){const f=$('#avFile');if(f)f.click();}
+function avPick(btn){const f=$('#avFile');if(!f){toast('上传控件未就绪','w');return;}
+ toast('请选择一张图片','w');if(btn){btn.disabled=true;btn.dataset.avtxt=btn.textContent;btn.textContent='上传中…';}
+ setTimeout(()=>{if(btn&&btn.dataset.avtxt){btn.disabled=false;btn.textContent=btn.dataset.avtxt;delete btn.dataset.avtxt;}},25000);
+ f.click();}
 function compressAvatar(file){
  return new Promise((res,rej)=>{
   const c0=caps().features.avatar||{size:256,quality:.88,maxKB:64};
@@ -805,11 +1178,11 @@ function viewMe(){
  const au=avUrl(),ini=ME?esc(String(ME.user).slice(0,1).toUpperCase()):'?';
  return `<div class="card hi"><h2>${ic('user')} 我的</h2>
   <div class="avbox">
-   <div class="avimg" id="avBtn" title="点击更换头像">${au?`<img src="${au}" onerror="this.remove()">`:''}<span class="avph">${ini}</span></div>
+   <div class="avimg" id="avBtn" title="点击更换头像">${au?`<img src="${au}" data-avu="${esc(ME.user)}" data-avlong="${esc(ME.user)}" onerror="avImgFail(this,this.dataset.avu)">`:''}<span class="avph">${ini}</span></div>
    <div class="avinfo"><div class="nm">${ME?disp(ME.user,ME.prefix):'（无数据）'}</div><div class="rl">${LV[lv]}</div></div>
   </div>
   ${!ME?`<button class="btn g" id="toAuthBtn">登录 / 注册</button>`:''}
-  ${ME?`<div class="avops"><button class="mini" id="avSetBtn">更换头像</button><button class="mini" id="avDelBtn">清除头像</button></div>`:''}
+  ${ME?`<div class="avops"><button class="mini" id="avSetBtn">更换头像</button><button class="mini" id="avDelBtn">清除头像</button><button class="mini" id="avRefrBtn">刷新头像</button></div>`:''}
   ${ME&&caps().features.prefix&&caps().features.prefix.enabled?`<div class="avops"><button class="mini" id="pfxSetBtn">${ME.prefix?'修改前缀':'设置前缀'}</button>${ME.prefix?`<button class="mini" id="pfxDelBtn">清除前缀</button>`:''}</div>`:''}
   ${!ME?'':`<input type="file" id="avFile" accept="image/*" style="display:none">`}
   <button class="btn ghost" id="toDetailBtn">详情</button></div>
@@ -867,7 +1240,8 @@ async function adminHTML(){
  const [us,ks]=await Promise.all([usersHTML(),keysHTML()]);
  return `<div class="card"><h2>${ic('users')} 账号管理 <span class="n">${ME.level>=3?'ROOT 可见全部':'仅显示普通用户和自己'}</span></h2><div class="utb">${us}</div></div>
  <div class="card"><h2>${ic('key')} 秘钥管理</h2>
-  <h2 style="margin-top:18px">秘钥队列</h2>${ks}</div>`;
+  <h2 style="margin-top:18px">秘钥队列</h2>${ks}</div>
+ ${avAdminHTML()}`;
 }
 function viewAdmin(){
  return `<div class="card"><h2>${ic('sliders')} 管理</h2>
@@ -1159,10 +1533,18 @@ function armFadeDlg(){
 function bind(){
  on('[data-copy]',b=>copy(b.dataset.copy));
  on('#toAuthBtn',()=>{sub='auth';auth='login';render();});
- const avf=$('#avFile');if(avf)avf.onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;try{const d=await compressAvatar(f);avUpload(d);}catch(er){toast(er.message,'e');}};
+ const avf=$('#avFile');if(avf)avf.onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';document.querySelectorAll('[data-avtxt]').forEach(b=>{b.disabled=false;b.textContent=b.dataset.avtxt;delete b.dataset.avtxt;});
+ if(!f)return;try{toast('正在压缩图片…','w');const d=await compressAvatar(f);await avUpload(d);}catch(er){toast(er.message,'e');}};
  on('#avBtn',()=>{if(!ME){toast('请先登录','w');return;}avPick();});
  on('#avSetBtn',()=>avPick());
- on('#avDelBtn',()=>avDel());
+  on('#avDelBtn',()=>avDel());
+ on('#avRefrBtn',()=>avForceRefresh());
+ on('[data-avrefr]',b=>avRefreshOne(b.dataset.avrefr));
+ on('[data-avdel]',b=>avDelOne(b.dataset.avdel));
+ on('[data-avup]',b=>{if(typeof avPick==='function')avPick(b);});
+ on('#avPullBtn',()=>avPullAll());
+ if(!window.__avLongBound){window.__avLongBound=1;avBindLongPress();}
+ avDrawCanvases();
  on('#pfxSetBtn',()=>pfxDlg(null,ME&&ME.prefix));
  on('#pfxDelBtn',()=>pfxDel(null));
  on('[data-pfx]',b=>pfxDlg(b.dataset.pfx,b.dataset.cur));
@@ -1488,7 +1870,7 @@ async function render(){
   else paint(viewDetail(),bind);
   return;
  }
- if(tab==='admin'&&ME&&ME.level>=2){paint(viewAdmin(),()=>{bind();loadAdmin();});return;}
+ if(tab==='admin'&&ME&&ME.level>=2){paint(viewAdmin(),()=>{bind();loadAdmin();if(!AVADMIN.ready)loadAvatarAdmin();});return;}
  if(tab==='board'){
   if(BOARD.stale||!BOARD.ready){BOARD.stale=false;loadBoard();}
   paint(sub==='btxt'?viewBText():viewBoard(),bind);return;
