@@ -618,13 +618,13 @@ let vol=60,vibOn=true,flashOn=true,armFade=150,showPass=false;
 try{const v=localStorage.getItem('mkq_vol');if(v!==null)vol=Math.max(0,Math.min(100,Number(v)));
  vibOn=localStorage.getItem('mkq_vib')!=='0';flashOn=localStorage.getItem('mkq_flash')!=='0';
  const f=localStorage.getItem('mkq_armfade');if(f!==null&&/^\d+$/.test(f))armFade=Math.min(1000,Number(f));}catch(e){}
-function savePref(){try{localStorage.setItem('mkq_vol',String(vol));localStorage.setItem('mkq_vib',vibOn?'1':'0');localStorage.setItem('mkq_flash',flashOn?'1':'0');localStorage.setItem('mkq_armfade',String(armFade));}catch(e){}}
+function savePref(){touchState();try{localStorage.setItem('mkq_vol',String(vol));localStorage.setItem('mkq_vib',vibOn?'1':'0');localStorage.setItem('mkq_flash',flashOn?'1':'0');localStorage.setItem('mkq_armfade',String(armFade));}catch(e){}}
 
 /* ===== 字体大小：按比例缩放，填宽度（280-560 px，默认 360） ===== */
 const FONT_DEF=360,FONT_MIN=280,FONT_MAX=560;
 let fontW=FONT_DEF;
 try{const f=localStorage.getItem('mkq_fontw');if(f&&/^\d+$/.test(f))fontW=Math.max(FONT_MIN,Math.min(FONT_MAX,Number(f)));}catch(e){}
-function saveFontW(){try{localStorage.setItem('mkq_fontw',String(fontW));}catch(e){}}
+function saveFontW(){touchState();try{localStorage.setItem('mkq_fontw',String(fontW));}catch(e){}}
 function fontScale(){return fontW/FONT_DEF;}
 function applyFontScale(){
  const s=fontScale();
@@ -649,10 +649,33 @@ function fontWDlg(){
   fontW=n;saveFontW();applyFontScale();alignFixed();closeModal();render();toast('字体已按比例缩放至 '+fontW+'px');
  };
 }
+/* ===== 状态码云同步：按账号、按时间先后决定覆盖 =====
+   本地 ts = 最后一次改动设置的时刻，随状态码走；服务端按账号存 {code,ts}。
+   进入时拉一次服务端码：新的覆盖本地；随后每次进入都上传本地码，服务端原子裁决。 */
+function stateTs(){try{const v=Number(localStorage.getItem('mkq_state_ts'));return isFinite(v)&&v>0?v:0;}catch(e){return 0;}}
+function touchState(){try{const t=Math.max(Date.now(),stateTs()+1);localStorage.setItem('mkq_state_ts',String(t));}catch(e){}}
+function setStateTs(t){try{localStorage.setItem('mkq_state_ts',String(Math.max(0,Number(t)||0)));}catch(e){}}
+function stateSyncOn(){const f=caps().features&&caps().features.stateSync;return !f||f.enabled!==false;}
+async function syncStateCloud(){
+ if(!stateSyncOn())return;
+ try{
+  const r=await call('/state');                  /* 拉服务端状态码 */
+  const sc=r&&r.code?String(r.code):'',sts=Number(r&&r.ts)||0;
+  if(sc&&sts>stateTs()){
+   const o=stateParse(sc);
+   if(o){stateApply(o);setStateTs(sts);render();}
+  }
+  const up=await call('/state',{code:stateCode(),ts:stateTs()});   /* 每次进入都上传 */
+  if(up&&up.winner==='server'&&up.code&&Number(up.ts)>stateTs()){
+   const o=stateParse(up.code);
+   if(o){stateApply(o);setStateTs(Number(up.ts));render();}
+  }
+ }catch(e){}   /* 未登录 / 断网：静默，本地状态码照常可用 */
+}
 /* ===== 当前状态码：包含本端所有「有选项」的改动值 =====
    两端自适应：网页端没有悬浮球选项，码里就不含 FLT；同一份码可跨端互导。 */
 function stateObj(){
- const o={vol:vol,vib:vibOn?1:0,flash:flashOn?1:0,arm:armFade,font:fontW};
+ const o={vol:vol,vib:vibOn?1:0,flash:flashOn?1:0,arm:armFade,font:fontW,ts:stateTs()};
  if(typeof FLT!=='undefined'){
   o.flt={};for(const k of Object.keys(FLT_DEF))o.flt[k]=FLT[k];
  }
@@ -710,7 +733,7 @@ function stateImportDlg(){
  $('#stGo').onclick=()=>{
   const o=stateParse($('#stIn').value);
   if(!o){toast('状态码无效或已损坏','e');return;}
-  stateApply(o);closeModal();render();toast('状态码已导入');
+  stateApply(o);touchState();closeModal();render();toast('状态码已导入');
  };
 }
 
@@ -853,7 +876,7 @@ function bindAuth(){
   else if(!user||!pass)return toast('请填写用户名和密码','e');
   b.disabled=true;b.innerHTML='<span class="spin"></span>';
   try{const j=await call(auth==='reg'?'/register':'/login',{user,pass,key:$('#key')?$('#key').value.trim():undefined});
-   ME=j.auth||null;saveMe();netFail=0;netTip('');sub='';if(page==='auth')page='home';else tab='take';ST=Object.assign({},ST,{auth:ME});render();avatarBoot();await bootSilent();}catch(e){toast(e.message,'e');b.disabled=false;b.textContent=auth==='reg'?'注册并进入':'登录';}};
+   ME=j.auth||null;saveMe();netFail=0;netTip('');sub='';if(page==='auth')page='home';else tab='take';ST=Object.assign({},ST,{auth:ME});render();avatarBoot();await bootSilent();syncStateCloud();}catch(e){toast(e.message,'e');b.disabled=false;b.textContent=auth==='reg'?'注册并进入':'登录';}};
  $('#authBtn').onclick=e=>go(e.target);
  $('#pass').onkeydown=e=>{if(e.key==='Enter')go($('#authBtn'));};
 }
@@ -2117,7 +2140,7 @@ window.addEventListener('resize',alignFixed);
  loadCaps();
  avatarBoot();   /* 每次进入 APP 请求一次头像并缓存 */
  loadUpdateTxt();
- const ok=await verifyOnce();avatarBoot();   /* ME 由 /status 重建后补一次 */render();
+ const ok=await verifyOnce();syncStateCloud();avatarBoot();   /* ME 由 /status 重建后补一次 */render();
  loopTimer=setTimeout(loop,nextDelay(ok));
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){clearTimeout(loopTimer);avatarBoot();loop();}});})();
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncStateCloud();clearTimeout(loopTimer);avatarBoot();loop();}});})();
 </script></body></html>
