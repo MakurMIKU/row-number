@@ -1391,15 +1391,19 @@ function viewAcct(){return ME&&ME.user?String(ME.user):'guest';}
 function vk(k){return 'mkq_view_'+viewAcct()+'_'+k;}
 /* 版本更新后同步：快照带版本标记，版本变化即判失效并按 /fp 段表重拉 */
 function viewVer(){try{return String(window.__APP_VER||'');}catch(e){return '';}}
+/* 旧快照没有 ver 一律判失效：版本更新后不能让无标记的空壳继续胜出 */
 function viewGet(k){try{const v=localStorage.getItem(vk(k));if(!v)return null;const o=JSON.parse(v);
-  return (o&&o.ver&&o.ver!==viewVer())?null:o;}catch(e){return null;}}
+  return (o&&o.ver===viewVer())?o:null;}catch(e){return null;}}
+/* 指纹段相同但快照损坏/空壳时，仍要真拉：段对齐不等于快照对齐 */
+function viewUsable(k,c){if(!c||typeof c!=='object')return false;
+  return Array.isArray(k==='board'?c.nodes:c.list);}
 function viewSet(k,v){try{localStorage.setItem(vk(k),JSON.stringify(Object.assign({},v,{ver:viewVer(),ts:Date.now()})));}catch(e){}}
 function fpKey(){return 'mkq_fp_'+viewAcct();}
 function fpLocal(){try{return localStorage.getItem(fpKey())||'';}catch(e){return '';}}
 function viewDirty(k){return !viewOn()||VIEW.dirty[k]!==false;}
 function viewDone(k,v){viewSet(k,v);VIEW.dirty[k]=false;}
 async function viewFetch(k,p){
- if(!viewDirty(k)){const c=viewGet(k);if(c)return c;}
+ if(!viewDirty(k)){const c=viewGet(k);if(viewUsable(k,c))return c;}
  const j=await call(p);viewDone(k,j);return j;
 }
 /* 只比对、只设脏标记、只对齐本地副本：不真拉数据、不碰任何 DOM */
