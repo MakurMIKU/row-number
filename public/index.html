@@ -313,6 +313,9 @@ textarea.bedit:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(57,197,18
 .avinfo .rl{display:inline-block;margin-top:8px;font-size:12.5px;font-weight:700;color:var(--priL);background:rgba(57,197,187,.14);border:1px solid rgba(57,197,187,.32);padding:4px 12px;border-radius:999px}
 .avops{display:flex;gap:8px;margin-top:10px}
 /* ===== 头像管理：与公告同款两栏，左下删除 / 右下刷新 ===== */
+.avq,.avu{display:inline-flex;width:26px;height:26px;border-radius:50%;overflow:hidden;vertical-align:middle;margin-right:7px;flex:0 0 26px;border:1px solid var(--line);background:rgba(255,255,255,.04)}
+.avq img,.avu img,.avq canvas,.avu canvas{width:100%;height:100%;object-fit:cover;display:block}
+.avq .avfail,.avu .avfail,.avq .avdiag,.avu .avdiag{display:none}
 .avcard{min-height:172px;padding-bottom:42px;cursor:default}
 .avcard:hover{border-color:var(--line)}
 .avthumb{width:100%;height:88px;border-radius:9px;overflow:hidden;background:rgba(57,197,187,.08);display:flex;align-items:center;justify-content:center;flex:none}
@@ -568,7 +571,7 @@ async function call(p,b){let r;
  try{r=await fetch(API+p,{method:b?'POST':'GET',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined});}
  catch(e){throw new Error('网络已断开');}
  const ct=r.headers.get('content-type')||'';if(!ct.includes('json'))throw new Error('后端未连接（HTTP '+r.status+'）');
- const j=await r.json().catch(()=>({err:'返回格式错误'}));if(j&&j.ok)return j;if(!r.ok){const er=new Error((j&&j.err)||'请求失败（HTTP '+r.status+'）');er.status=r.status;throw er;}if(j&&j.err)throw new Error(j.err);return j;}
+ const j=await r.json().catch(()=>({err:'返回格式错误'}));if(j&&j.ok){if(b)viewTouchAll();return j;}if(!r.ok){const er=new Error((j&&j.err)||'请求失败（HTTP '+r.status+'）');er.status=r.status;throw er;}if(j&&j.err)throw new Error(j.err);return j;}
 let toastBox=null;
 /* 顶部提示统一进一个纵向容器：连续来几条按序往下排，不再叠在同一坐标 */
 function toast(m,t,ms){
@@ -886,7 +889,7 @@ function viewAuth(){return authHTML();}
 function queueHTML(){
  if(!ST.queue.length)return '<div class="empty">还没人排队</div>';
  return '<div class="qlist">'+ST.queue.map(t=>`<div class="qi ${t.mine?'me':''}">
-  <div class="q1"><span class="n">第 ${t.pos} 位</span><span class="nm txt">${disp(t.user,t.prefix)}${t.mine?'（我）':''}</span></div>
+  <div class="q1"><span class="avq">${avThumbHTML(t.user)}</span><span class="n">第 ${t.pos} 位</span><span class="nm txt">${disp(t.user,t.prefix)}${t.mine?'（我）':''}</span></div>
   <div class="q2">${(ME&&ME.level>=2&&t.pos===1)?`<button class="mini p" data-done="${t.no}">消号</button>`:''}
   ${(t.mine||(ME&&ME.level>=2))?`<button class="mini d" data-cancel="${t.no}">${t.mine?'移出队列':'移除'}</button>`:''}
   <button class="mini" data-qdetail="${t.no}">详情</button></div>
@@ -1249,7 +1252,7 @@ async function loadAvatarAdmin(){
  if(AVADMIN.busy||!ME||ME.level<2)return;
  AVADMIN.busy=true;
  try{
-  const j=await call('/avatar/files');           /* 与「拉取文件」同一个真源 */
+  const j=await viewFetch('avatars','/avatar/files');   /* 段未变直接用快照，不真拉 */
   const out=[];
   for(const f of (j.list||[])){
    const u=String(f.user||String(f.name||'').replace(/\.txt$/i,''));
@@ -1374,6 +1377,45 @@ async function avDelOne(u){
    以后加功能只改 caps.json + 页面资源（可热更新），DEX 不用动。 */
 let CAPS=null,CBQ={};
 function caps(){return CAPS||{features:{},primitives:{}};}
+/* ===== 显示数据快照 + 指纹按需真拉（v13）=====
+   拉 ≠ 画：这里只写快照/设脏标记，视图 paint() 自己取；
+   段变 ≠ 数据变，段没变数据变了才是漏更新。不新增请求路径。 */
+const VIEW={dirty:{}};
+function viewOn(){const f=caps().features||{};return !f.viewCache||f.viewCache.enabled!==false;}
+function viewAcct(){return ME&&ME.user?String(ME.user):'guest';}
+function vk(k){return 'mkq_view_'+viewAcct()+'_'+k;}
+function viewGet(k){try{const v=localStorage.getItem(vk(k));return v?JSON.parse(v):null;}catch(e){return null;}}
+function viewSet(k,v){try{localStorage.setItem(vk(k),JSON.stringify(v));}catch(e){}}
+function fpKey(){return 'mkq_fp_'+viewAcct();}
+function fpLocal(){try{return localStorage.getItem(fpKey())||'';}catch(e){return '';}}
+function viewDirty(k){return !viewOn()||VIEW.dirty[k]!==false;}
+function viewDone(k,v){viewSet(k,v);VIEW.dirty[k]=false;}
+async function viewFetch(k,p){
+ if(!viewDirty(k)){const c=viewGet(k);if(c)return c;}
+ const j=await call(p);viewDone(k,j);return j;
+}
+/* 只比对、只设脏标记、只对齐本地副本：不真拉数据、不碰任何 DOM */
+async function syncByFp(){
+ const f=caps().features||{},c=f.fpSegments;
+ if(!viewOn()||!c||c.enabled===false){VIEW.dirty={};return;}
+ let t='';
+ try{const r=await fetch(API+(c.path||'/fp'),{cache:'no-store',credentials:'same-origin'});
+  t=String(await r.text()).trim();}catch(e){return;}   /* 断网保留旧快照 */
+ const n=(c.order||[]).length,L=Number(c.len)||5;
+ const valid=n>0&&t.length===n*L&&/^[A-Z0-9]+$/.test(t);
+ const seg=(x,i)=>x.length===n*L?x.slice(i*L,i*L+L):'';
+ const loc=fpLocal();VIEW.dirty={};
+ (c.order||[]).forEach((o,i)=>{
+  const k=o.seg==='users'?'users':o.seg==='board'?'board':o.seg==='keys'?'keys':o.seg==='avatars'?'avatars':'status';
+  /* 段相同必须显式置 false：留 undefined 会被 viewDirty 当成脏而真拉 */
+  VIEW.dirty[k]=!!(VIEW.dirty[k]||(!valid||seg(t,i)!==seg(loc,i)));
+ });
+ /* 本地副本整份对齐，否则下次比对会串位；格式不合法按「全段变」全量真拉 */
+ if(valid)try{localStorage.setItem(fpKey(),t);}catch(e){}
+}
+/* 本端写操作后重新对齐指纹，下一次读取立刻真拉，不用等服务端推 */
+function viewTouchAll(){VIEW.dirty={};syncByFp();}
+
 function loadCaps(){
  if(window.MKQ&&MKQ.call){MKQ.call('readConf','{}');return;}
  fetch('caps.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null)
@@ -1456,10 +1498,10 @@ function viewDetail(){
 
 /* ===== 管理 ===== */
 async function usersHTML(){
- const j=await call('/admin/users');
+   const j=await viewFetch('users','/admin/users');
  return j.list.map(u=>{
   const tags=`<span class="tag t${u.level}">${LV[u.level]}</span>${u.disabled?'<span class="tag t-dis">已禁用</span>':''}`;
-  const info=`<div class="u1"><span class="un">${disp(u.user,u.prefix)}</span>${tags}<span class="u2">${u.level} · ${LV[u.level]}</span></div>
+  const info=`<div class="u1"><span class="avu">${avThumbHTML(u.user)}</span><span class="un">${disp(u.user,u.prefix)}</span>${tags}<span class="u2">${u.level} · ${LV[u.level]}</span></div>
    <div class="u2">密码：${esc(u.pass)}</div>
    <div class="uv"><span>秘钥：</span><code>${u.key?esc(u.key):(u.keyUsed?'（已使用）':'（无秘钥）')}</code>
    ${u.key?`<button class="mini" data-copy="${esc(u.key)}">复制</button>`:(u.keyUsed?`<button class="mini" data-reissue="${esc(u.user)}">补发秘钥</button>`:'')}</div>`;
@@ -1473,7 +1515,7 @@ async function usersHTML(){
  }).join('')||'<div class="empty">暂无下属账号</div>';
 }
 async function keysHTML(){if(ME.level<2)return '';
- const j=await call('/admin/keys');
+   const j=await viewFetch('keys','/admin/keys');
  const list=ME.level>=3?j.list:j.list.filter(k=>!k.used||k.by===ME.user);
  if(!list.length)return '<div class="empty">还没有秘钥，点上面生成一个</div>';
  return list.map(k=>`<div class="kr"><div style="flex:1;min-width:0">
@@ -1851,7 +1893,7 @@ function bPath(id){const out=[];let cur=id,g=0;
  while(cur&&g++<50){const n=bNode(cur);if(!n)break;out.unshift(n);cur=n.parent;}return out;}
 async function loadBoard(){
  BOARD.stale=false;
- try{const j=await call('/board');BOARD.nodes=j.nodes||[];BOARD.can=!!j.can;BOARD.ready=true;}
+   try{const j=await viewFetch('board','/board');BOARD.nodes=j.nodes||[];BOARD.can=!!j.can;BOARD.ready=true;}
  catch(e){BOARD.ready=true;toast(e.message,'e');}
  if(tab==='board')render();
 }
@@ -2021,7 +2063,7 @@ function showNetDown(){
 function hideNetDown(){netDown=false;netTip('');pillState('ok');}
 /* 只做一次验证，返回成败；不在这里改画面 */
 async function bootSilent(){const cache=loadMe();if(cache&&!ME)ME=cache;
- try{const j=await call('/status');ST=Object.assign({},ST,j,{__net:1});
+   try{const j=await call('/status');ST=Object.assign({},ST,j,{__net:1});viewDone('status',j);
   const srv=(j&&j.auth&&j.auth.user)?j.auth:null;
   if(!srv){if(ME){ME=null;saveMe();BOARD.can=false;BOARD.stale=true;render();}return true;}
   const same=ME&&ME.user===srv.user&&ME.level===srv.level&&ME.isRoot===srv.isRoot&&ME.disabled===srv.disabled&&(ME.ver||1)===(srv.ver||1)&&Number(ME.avatarAt||0)===Number(srv.avatarAt||0);
@@ -2140,7 +2182,7 @@ window.addEventListener('resize',alignFixed);
  loadCaps();
  avatarBoot();   /* 每次进入 APP 请求一次头像并缓存 */
  loadUpdateTxt();
- const ok=await verifyOnce();syncStateCloud();avatarBoot();   /* ME 由 /status 重建后补一次 */render();
+ const ok=await verifyOnce();syncByFp();syncStateCloud();avatarBoot();   /* ME 由 /status 重建后补一次 */render();
  loopTimer=setTimeout(loop,nextDelay(ok));
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncStateCloud();clearTimeout(loopTimer);avatarBoot();loop();}});})();
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncByFp();syncStateCloud();clearTimeout(loopTimer);avatarBoot();loop();}});})();
 </script></body></html>
