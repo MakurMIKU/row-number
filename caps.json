@@ -1,0 +1,220 @@
+{
+  "v": 11,
+  "primitives": {
+    "pickImage": {
+      "size": 256,
+      "quality": 0.88,
+      "maxKB": 64,
+      "format": "webp"
+    },
+    "pickFile": {
+      "maxKB": 256
+    },
+    "toast": {},
+    "vibrate": {
+      "ms": 30
+    },
+    "clipboard": {},
+    "openUrl": {},
+    "httpGet": {
+      "maxKB": 256
+    },
+    "readConf": {},
+    "writeHot": {
+      "maxKB": 64
+    },
+    "version": {},
+    "checkPermission": {
+      "note": "查询权限是否已授予"
+    },
+    "requestPermission": {
+      "note": "申请一个系统权限"
+    },
+    "openAppSettings": {
+      "note": "打开本应用系统设置页"
+    },
+    "wake": {
+      "note": "尝试唤醒本体"
+    },
+    "ballSnap": {
+      "depth": 0,
+      "note": "按当前模式贴边并应用隐藏深度"
+    },
+    "setTextZoom": {
+      "zoom": 100,
+      "note": "三个 WebView 同步文字缩放"
+    }
+  },
+  "features": {
+    "avatar": {
+      "size": 256,
+      "quality": 0.88,
+      "maxKB": 64
+    },
+    "prefix": {
+      "enabled": true,
+      "limits": {
+        "1": 5,
+        "2": 8,
+        "3": 64
+      },
+      "unit": "Unicode 码点，中文算 1 字符"
+    },
+    "notice": {
+      "syntax": "{颜色}字{N}",
+      "note": "{N} 是截断符；没有 {N} 就绘制到末尾；颜色支持中文名 / #RRGGBB / R..G..B.. 三种写法，只认表内 30 色",
+      "colors": [
+        {
+          "name": "红",
+          "hex": "#FF0000",
+          "rgb": "R255G0B0"
+        },
+        {
+          "name": "朱红",
+          "hex": "#FF3300",
+          "rgb": "R255G51B0"
+        },
+        {
+          "name": "橙红",
+          "hex": "#FF6600",
+          "rgb": "R255G102B0"
+        },
+        {
+          "name": "橙",
+          "hex": "#FF9900",
+          "rgb": "R255G153B0"
+        },
+        {
+          "name": "橙黄",
+          "hex": "#FFCC00",
+          "rgb": "R255G204B0"
+        },
+        {
+          "name": "金",
+          "hex": "#FFFF00",
+          "rgb": "R255G255B0"
+        },
+        {
+          "name": "黄",
+          "hex": "#CCFF00",
+          "rgb": "R204G255B0"
+        },
+        {
+          "name": "柠黄",
+          "hex": "#99FF00",
+          "rgb": "R153G255B0"
+        },
+        {
+          "name": "黄绿",
+          "hex": "#66FF00",
+          "rgb": "R102G255B0"
+        },
+        {
+          "name": "嫩绿",
+          "hex": "#33FF00",
+          "rgb": "R51G255B0"
+        },
+        {
+          "name": "草绿",
+          "hex": "#00FF00",
+          "rgb": "R0G255B0"
+        },
+        {
+          "name": "绿",
+          "hex": "#00FF33",
+          "rgb": "R0G255B51"
+        },
+        {
+          "name": "翠绿",
+          "hex": "#00FF66",
+          "rgb": "R0G255B102"
+        },
+        {
+          "name": "青绿",
+          "hex": "#00FF99",
+          "rgb": "R0G255B153"
+        },
+        {
+          "name": "碧绿",
+          "hex": "#00FFCC",
+          "rgb": "R0G255B204"
+        },
+        {
+          "name": "青",
+          "hex": "#39C5BB",
+          "rgb": "R57G197B187"
+        },
+        {
+          "name": "蓝青",
+          "hex": "#00CCFF",
+          "rgb": "R0G204B255"
+        },
+        {
+          "name": "水蓝",
+          "hex": "#0099FF",
+          "rgb": "R0G153B255"
+        },
+        {
+          "name": "湖蓝",
+          "hex": "#0066FF",
+          "rgb": "R0G102B255"
+        },
+        {
+          "name": "天蓝",
+          "hex": "#0033FF",
+          "rgb": "R0G51B255"
+        },
+        {
+          "name": "蓝",
+          "hex": "#0000FF",
+          "rgb": "R0G0B255"
+        },
+        {
+          "name": "靛蓝",
+          "hex": "#3300FF",
+          "rgb": "R51G0B255"
+        },
+        {
+          "name": "蓝紫",
+          "hex": "#6600FF",
+          "rgb": "R102G0B255"
+        },
+        {
+          "name": "紫",
+          "hex": "#9900FF",
+          "rgb": "R153G0B255"
+        },
+        {
+          "name": "紫红",
+          "hex": "#CC00FF",
+          "rgb": "R204G0B255"
+        },
+        {
+          "name": "品红",
+          "hex": "#FF00FF",
+          "rgb": "R255G0B255"
+        },
+        {
+          "name": "玫红",
+          "hex": "#FF00CC",
+          "rgb": "R255G0B204"
+        },
+        {
+          "name": "绯红",
+          "hex": "#FF0099",
+          "rgb": "R255G0B153"
+        },
+        {
+          "name": "胭脂",
+          "hex": "#FF0066",
+          "rgb": "R255G0B102"
+        },
+        {
+          "name": "黛红",
+          "hex": "#FF0033",
+          "rgb": "R255G0B51"
+        }
+      ]
+    }
+  }
+}
