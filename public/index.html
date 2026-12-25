@@ -1,2014 +1,1337 @@
-<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>取号排队</title>
-<meta name="theme-color" content="#0a1113">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="取号">
-<style>
-*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-:root{--cw:100vw;--cl:0px;--sideL:61.8%;--sideW:38.2%;--bg:#0a1113;--card:#101c1f;--card2:#16282b;--line:#213c3e;--txt:#eaf7f6;--sub:#89a8a8;--pri:#39C5BB;--pri2:#209C94;--priL:#7fe6dc;--ok:#25c281;--warn:#ffb43d;--bad:#ff5a6e;--gold:#ffd166;--ease:cubic-bezier(.4,0,.2,1)}
-body{background:var(--bg);color:var(--txt);font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;padding:env(safe-area-inset-top) 14px calc(env(safe-area-inset-bottom) + 16px);max-width:var(--fw,720px);margin:0 auto;min-height:100vh;transition:padding .3s var(--ease)}
-body.withbar{padding-bottom:calc(env(safe-area-inset-bottom) + 78px)}
-body.netoff{padding-top:calc(env(safe-area-inset-top) + 32px)}
-body.home:after{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
- background:
- radial-gradient(460px 380px at 16% 80%,rgba(77,140,255,.13),transparent 70%),
- radial-gradient(540px 440px at 86% 20%,rgba(57,197,187,.14),transparent 68%),
- radial-gradient(320px 320px at 50% 56%,rgba(57,197,187,.07),transparent 72%),
- radial-gradient(1px 1px at 12% 22%,rgba(234,247,246,.55) 99%,transparent),
- radial-gradient(1px 1px at 27% 14%,rgba(127,230,220,.45) 99%,transparent),
- radial-gradient(1px 1px at 41% 31%,rgba(234,247,246,.4) 99%,transparent),
- radial-gradient(1px 1px at 63% 12%,rgba(127,230,220,.5) 99%,transparent),
- radial-gradient(1px 1px at 78% 36%,rgba(234,247,246,.35) 99%,transparent),
- radial-gradient(1px 1px at 89% 62%,rgba(127,230,220,.45) 99%,transparent),
- radial-gradient(1px 1px at 8% 66%,rgba(234,247,246,.4) 99%,transparent),
- radial-gradient(1px 1px at 33% 84%,rgba(127,230,220,.38) 99%,transparent),
- radial-gradient(1px 1px at 71% 88%,rgba(234,247,246,.42) 99%,transparent),
- radial-gradient(1px 1px at 54% 8%,rgba(234,247,246,.3) 99%,transparent),
- radial-gradient(1px 1px at 94% 16%,rgba(234,247,246,.35) 99%,transparent),
- radial-gradient(1px 1px at 18% 48%,rgba(127,230,220,.3) 99%,transparent);
- animation:ambDrift 12s ease-in-out infinite alternate}
-@keyframes ambDrift{from{opacity:.6;transform:translate3d(-8px,0,0)}to{opacity:1;transform:translate3d(10px,-6px,0)}}
-body:before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(680px 340px at 15% -8%,rgba(57,197,187,.16),transparent 60%),radial-gradient(520px 300px at 100% 8%,rgba(32,156,148,.12),transparent 60%)}
-.hd{display:flex;align-items:center;justify-content:flex-start;gap:10px;padding:18px 2px 12px;position:relative;z-index:1}
-.hd .pill{margin-left:auto}
-.logo{font-size:19px;font-weight:800;letter-spacing:.5px}.logo i{font-style:normal;font-size:22px}
-/* 顶部跑道形状态胶囊：边缘流光加载动画 */
-@property --pillAng{syntax:'<angle>';initial-value:0deg;inherits:false}
-.pill{display:inline-flex;align-items:center;gap:7px;padding:6px 13px;border-radius:999px;font-size:12.5px;font-weight:700;border:1px solid var(--line);background:var(--card);transition:.25s;position:relative;isolation:isolate}
-.pill::before{content:'';position:absolute;inset:0;border-radius:inherit;padding:1.5px;
- background:conic-gradient(from var(--pillAng),transparent 0 58%,var(--pri) 76%,var(--priL) 86%,var(--pri) 96%,transparent 100%);
- -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
- mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;
- opacity:1;pointer-events:none;animation:pillEdge 1.25s linear infinite}
-.pill b{animation:pillDot 1.25s ease-in-out infinite}
-@keyframes pillEdge{to{--pillAng:360deg}}
-@keyframes pillDot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.72)}}
-.pill b{width:7px;height:7px;border-radius:50%;background:var(--sub);display:block}
-.pill.on{border-color:rgba(37,194,129,.4);background:rgba(37,194,129,.1);color:#7cf3bf}.pill.on b{background:var(--ok)}
-.pill.off{border-color:rgba(255,90,110,.4);background:rgba(255,90,110,.1);color:#ff98a6}.pill.off b{background:var(--bad)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px;position:relative;z-index:1;animation:cardIn .28s var(--ease) both}
-@keyframes cardIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
-.card.hi{background:linear-gradient(165deg,#123033,#101b1e);border-color:#22504f}
-.card.big{padding:14px}
-h2{font-size:16px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
-h2 span.n{margin-left:auto;font-size:12px;font-weight:600;color:var(--sub)}
-h3{font-size:14px;margin-bottom:10px;color:var(--txt);font-weight:700}
-label{display:block;font-size:12.5px;color:var(--sub);margin:12px 0 6px;font-weight:600}
-input,select{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:#0c181a;color:var(--txt);font-size:16px;outline:none;font-family:inherit;transition:.2s}
-input:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(57,197,187,.14)}
-.mono{font-family:ui-monospace,Menlo,monospace;letter-spacing:1px}
-.btn{width:100%;padding:14px;border:0;border-radius:13px;background:var(--pri);color:#04201f;font-size:15.5px;font-weight:700;font-family:inherit;cursor:pointer;transition:transform .15s,filter .15s,background .25s,box-shadow .25s;margin-top:14px}
-.btn:active{transform:scale(.975)}.btn:disabled{opacity:.45}
-.btn.g{background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff}.btn.ok{background:var(--ok);color:#04231a}.btn.warn{background:var(--warn);color:#2a1c00}.btn.bad{background:var(--bad);color:#fff}
-.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--sub)}
-.btn.ghost:hover{border-color:var(--pri);color:var(--pri)}
-.btn.sm{padding:9px 12px;font-size:13px;margin-top:0;border-radius:10px;width:auto;white-space:nowrap}
-.row{display:flex;gap:8px;flex-wrap:wrap}.row .btn{flex:1}
-.msg{padding:11px 14px;border-radius:11px;font-size:13.5px;margin-bottom:12px;line-height:1.55}
-.msg.e{background:rgba(255,90,110,.12);border:1px solid rgba(255,90,110,.32);color:#ff98a6}
-.msg.s{background:rgba(37,194,129,.12);border:1px solid rgba(37,194,129,.32);color:#7cf3bf}
-.msg.w{background:rgba(255,180,61,.12);border:1px solid rgba(255,180,61,.32);color:#ffd08a}
-.muted{color:var(--sub);font-size:13px}
-.mytk{text-align:center;padding:8px 0 4px}
-.mytk .no{font-size:70px;font-weight:900;line-height:1;background:linear-gradient(140deg,#fff,var(--priL) 55%,var(--pri));-webkit-background-clip:text;background-clip:text;color:transparent}
-.mytk .lb{font-size:12px;color:var(--sub);letter-spacing:3px;margin-top:6px;font-weight:700}
-.qlist{display:flex;flex-direction:column;gap:8px}
-/* 排队行固定三行：①位次+名字 ②按钮 ③时间；各占整行，互不挤压 */
-.qi{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:12px 14px;border-radius:13px;background:var(--card2);border:1px solid transparent;transition:.2s}
-.qi.me{border-color:rgba(57,197,187,.5);background:rgba(57,197,187,.1)}
-.q1{display:flex;align-items:baseline;gap:10px;min-width:0}
-.qi .n{font-size:13px;font-weight:800;color:var(--priL);flex:none;white-space:nowrap}
-/* 统一文字显示规则：不省略号截断，仅在整行放不下时才折行（不逐字拆） */
-.txt{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:break-word;word-break:break-word;min-width:0}
-.qi .nm{font-weight:600;flex:1;min-width:0}
-.q2{display:flex;gap:6px;flex-wrap:wrap}
-.q3{font-size:11.5px;color:var(--sub)}
-.qi .mini{flex:none}
-.empty{text-align:center;padding:26px 10px;color:var(--sub);font-size:13.5px}
-.utb{display:flex;flex-direction:column;gap:9px}
-.ur{background:var(--card2);border-radius:13px;padding:12px 14px;border:1px solid var(--line)}
-.ur.off{opacity:.45}
-.u1{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.un{font-weight:700;font-size:15px;overflow-wrap:break-word}
-.tag{font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:7px}
-.t3{background:rgba(255,209,102,.16);color:var(--gold)}.t2{background:rgba(57,197,187,.16);color:var(--priL)}.t1{background:rgba(139,147,171,.14);color:var(--sub)}.t-dis{background:rgba(255,90,110,.14);color:#ff98a6}
-.u2{font-size:12px;color:var(--sub);margin-top:5px;word-break:break-all;white-space:normal}
-.uv{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12.5px}.uv code{flex:1;font-family:Menlo,monospace;color:var(--gold);word-break:break-all}
-.acts{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}
-.mini{padding:6px 11px;font-size:12px;border-radius:9px;border:1px solid var(--line);background:var(--card2);color:var(--sub);font-family:inherit;cursor:pointer;font-weight:600;transition:.2s}
-.mini:hover{border-color:var(--pri);color:var(--priL)}
-.mini:active{transform:scale(.95)}.mini.d{color:#ff98a6;border-color:rgba(255,90,110,.3)}.mini.p{color:#7cf3bf;border-color:rgba(37,194,129,.3)}
-.kr{display:flex;align-items:center;gap:10px;background:var(--card2);border-radius:12px;padding:11px 13px;border:1px solid var(--line);margin-bottom:8px;transition:.2s}
-.kr .id{font-family:Menlo,monospace;font-size:13px;flex:1;word-break:break-all;white-space:normal}
-.kr .who{font-size:11px;color:var(--sub);margin-top:3px}
-.st{font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:7px;white-space:nowrap}
-.s-free{background:rgba(37,194,129,.15);color:#7cf3bf}.s-used{background:rgba(139,147,171,.15);color:var(--sub)}
-/* 我的 · 顶上框 */
-.idbox{padding:6px 2px 4px}
-.idbox .nm{font-size:24px;font-weight:800;letter-spacing:.5px;word-break:break-all}
-.idbox .rl{display:inline-block;margin-top:8px;font-size:12.5px;font-weight:700;color:var(--priL);background:rgba(57,197,187,.14);border:1px solid rgba(57,197,187,.32);padding:4px 12px;border-radius:999px}
-/* 详情页字段行 */
-.kv{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line);font-size:13.5px}
-.kv:last-child{border-bottom:0}
-.kv>span{width:82px;flex:none;color:var(--sub);font-size:12.5px}
-.kv>code .inline-btn{font-family:inherit;vertical-align:middle;margin-left:2px}
-.kv>code{flex:1;font-family:Menlo,monospace;color:var(--txt);word-break:break-all;font-size:13.5px}
-.danger{color:#ff8a99;font-size:13px;line-height:1.6}
-.btn.logout{background:rgba(255,90,110,.1);border:1px solid rgba(255,90,110,.28);color:#ff98a6;font-weight:600;transition:.25s}
-.btn.logout.armed{background:#c02b40;border-color:#ff5a6e;color:#fff}
-/* 二次点击：首次边缘高光常驻，直到点别处或第二次点它才渐隐（默认 150ms，可配置） */
-.armed{outline:2px solid var(--priL);outline-offset:1px;position:relative;animation:armBreath 2.4s ease-in-out infinite;transition:box-shadow .25s,outline-color .25s,background .25s}
-@keyframes armBreath{0%,100%{box-shadow:0 0 0 4px rgba(57,197,187,.16),0 0 18px rgba(57,197,187,.42)}50%{box-shadow:0 0 0 5px rgba(57,197,187,.24),0 0 28px rgba(57,197,187,.62)}}
-.btn.logout.armed{outline-color:#ff5a6e;animation:armBreathRed 2.4s ease-in-out infinite}
-@keyframes armBreathRed{0%,100%{box-shadow:0 0 0 4px rgba(255,90,110,.22),0 0 20px rgba(255,90,110,.5)}50%{box-shadow:0 0 0 5px rgba(255,90,110,.3),0 0 30px rgba(255,90,110,.72)}}
-.armed::after{content:'';position:absolute;inset:-3px;border-radius:inherit;padding:1.5px;
- background:conic-gradient(from var(--pillAng),transparent 0 52%,var(--priL) 76%,#fff 88%,transparent 100%);
- -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
- mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;
- pointer-events:none;animation:armIn .18s ease both,pillEdge 1.4s linear infinite}
-@keyframes armIn{from{opacity:0}to{opacity:.95}}
-.btn.logout.armed::after{background:conic-gradient(from var(--pillAng),transparent 0 52%,#ff98a6 76%,#fff 88%,transparent 100%)}
-.armed.fading::after{opacity:0;animation:none;transition:opacity var(--armFade,150ms) var(--ease)}
-.armed.fading{animation:none;outline-color:transparent;box-shadow:0 0 0 4px rgba(57,197,187,0),0 0 18px rgba(57,197,187,0)!important;transition:outline-color var(--armFade,150ms) var(--ease),box-shadow var(--armFade,150ms) var(--ease)}
-.btn.logout.armed.fading{box-shadow:0 0 0 4px rgba(255,90,110,0),0 0 20px rgba(255,90,110,0)!important;transition:outline-color var(--armFade,150ms) var(--ease),box-shadow var(--armFade,150ms) var(--ease)}
-/* 数值框（点击后弹窗输入） */
-.numbox{min-width:64px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--priL);font:700 12.5px inherit;cursor:pointer;transition:.22s}
-.numbox:hover{border-color:var(--pri);background:rgba(57,197,187,.1)}
-#armFadeIn{font-variant-numeric:tabular-nums}
-/* 设置 / 帮助 */
-.sbox{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
-.setrow{display:flex;align-items:center;gap:10px;padding:8px 0;font-size:13px}
-.setrow+.setrow{border-top:1px solid var(--line)}
-.setrow>span{flex:1;color:var(--sub)}
-.setrow>b{min-width:46px;text-align:right;color:var(--priL);font-size:12.5px}
-input[type=range]{-webkit-appearance:none;appearance:none;width:130px;height:5px;padding:0;border:0;border-radius:99px;background:var(--line);outline:none}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--pri);border:2px solid #0c181a;box-shadow:0 0 0 2px rgba(57,197,187,.35);cursor:pointer}
-input[type=range]::-moz-range-thumb{width:17px;height:17px;border-radius:50%;background:var(--pri);border:2px solid #0c181a;cursor:pointer}
-.sw{min-width:52px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--sub);font:700 12.5px inherit;cursor:pointer;transition:.22s}
-.sw.on{background:rgba(57,197,187,.16);border-color:rgba(57,197,187,.5);color:var(--priL)}
-.helpbox{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:12px;font-size:12.5px;color:var(--sub);line-height:1.8}
-.mail{font-size:11px;color:var(--sub);text-align:right;padding:2px 4px 0}
-/* 底部导航：左半圆 + 上下两条线 + 右半圆 */
-.fbar{position:fixed;left:var(--cl,0px);right:auto;width:var(--cw,100%);bottom:0;z-index:5;display:flex;background:rgba(10,20,22,.94);backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:8px 6px calc(8px + env(safe-area-inset-bottom))}
-.fbind{position:absolute;left:6px;top:8px;bottom:calc(8px + env(safe-area-inset-bottom));border-radius:999px;background:rgba(57,197,187,.13);border:1px solid rgba(57,197,187,.55);box-shadow:inset 0 0 14px rgba(57,197,187,.1);pointer-events:none;will-change:transform}
-.fb{flex:1;border:0;background:transparent;color:var(--sub);font:600 11px inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;padding:2px 0;position:relative;z-index:1;transition:color .25s}
-.fb i{font-style:normal;font-size:19px;line-height:1;transition:transform .25s var(--ease)}
-.fb.a{color:var(--priL)}.fb.a i{transform:translateY(-2px) scale(1.12)}
-.fb:active i{transform:scale(.9)}
-.mask{position:fixed;inset:0;z-index:50;background:rgba(4,9,10,.7);display:flex;align-items:center;justify-content:center;padding:18px;animation:fade .2s ease both}
-@keyframes fade{from{opacity:0}to{opacity:1}}
-.dlg{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;width:100%;max-width:420px;max-height:86vh;overflow:auto;animation:dlgIn .26s var(--ease) both}
-@keyframes dlgIn{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
-.dlg h3{font-size:16px;margin-bottom:6px}
-.spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px}
-@keyframes sp{to{transform:rotate(360deg)}}
-@keyframes mkflash{0%,100%{opacity:0}45%{opacity:.9}}
+'use strict';
+/* 取号排队 · 核心逻辑（与平台无关，只依赖 Node 的 req/res 形态）
+   存储默认使用 Netlify Blobs（部署后自带、无需额外账号）；
+   本地直接运行时自动降级为 .data/db.json，方便预览与调试。 */
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const https = require('https');
 
-/* 线性图标系统：24x24、圆角端点、随文字色，标题处统一取主色 */
-.ic{width:1.08em;height:1.08em;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.18em}
-.card h2 .ic,.dlg h3 .ic{width:1.15em;height:1.15em;stroke:var(--priL);vertical-align:-.24em}
-.logo .ic{width:1.15em;height:1.15em;stroke:var(--pri);vertical-align:-.18em}
-.fb .ic{width:20px;height:20px;vertical-align:0;transition:transform .25s var(--ease)}
-.fb.a .ic{transform:translateY(-2px) scale(1.12)}
-.fb:active .ic{transform:scale(.9)}
-#offlineBar .ic{width:1.15em;height:1.15em;vertical-align:-.22em}
+const ENV = process.env;
+const ROOT_USER = ENV.ROOT_USER || 'root';
+const ROOT_PASS = ENV.ROOT_PASS || '12345678';
+/* 没设 JWT_SECRET 时由 ROOT_PASS 派生一个稳定密钥，避免每次冷启动把所有人踢下线 */
+const SECRET = ENV.JWT_SECRET || crypto.createHash('sha256').update('row-number|' + ROOT_PASS).digest('hex');
+const COOKIE = 'mkq_sess';
+const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
+/* 队列号只在管理员清空/消号/移除或本人取消时才离开队列；
+   设 1 年只是给 sweep 留个兜底，避免"断开连接一阵就被踢"的观感。JSON 可安全序列化。 */
+const TICKET_MS = 365 * 24 * 60 * 60 * 1000;
+const VER = 'v2.21.56-sweep';
+const LV = { VISITOR: 0, USER: 1, ADMIN: 2, ROOT: 3 };
 
-/* ===== 主页门户层（风格沿用 A 板块） ===== */
-.hometop{display:flex;align-items:center;gap:11px;padding:16px 2px 12px;position:relative;z-index:6}
-.morb{width:46px;height:46px;flex:none;border-radius:50%;position:relative;display:grid;place-items:center;background:var(--card);border:1px solid var(--line)}
-.morb::before{content:'';position:absolute;inset:0;border-radius:50%;padding:1.5px;
- background:conic-gradient(from var(--pillAng),transparent 0 55%,var(--pri) 72%,#4d8cff 84%,#fff 94%,transparent 100%);
- -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
- mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;
- animation:pillEdge 2s linear infinite}
-.morb b{font-size:21px;font-weight:900;letter-spacing:-1px;
- background:linear-gradient(115deg,#39C5BB,#4d8cff,#fff,#39C5BB);background-size:300% 300%;
- -webkit-background-clip:text;background-clip:text;color:transparent;animation:mFlow 3s ease infinite}
-@keyframes mFlow{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
-.htxt{flex:1;min-width:0;font-size:14px;font-weight:700;white-space:normal;overflow-wrap:break-word;word-break:break-word;line-height:1.4}
-.htxt span{color:var(--sub);font-weight:600;font-size:12.5px;margin-left:9px}
-.gearb{width:42px;height:42px;flex:none;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--priL);display:grid;place-items:center;cursor:pointer;transition:.25s}
-.gearb .ic{width:22px;height:22px}
-.gTeeth{transform-box:fill-box;transform-origin:center}
-.gHole{opacity:.85}
-.gearb.spinning .gTeeth{animation:gearKick .26s var(--ease) both,gearSpin 1.1s linear .26s infinite}
-@keyframes gearKick{from{transform:rotate(-32deg) scale(.9)}to{transform:rotate(0) scale(1)}}
-@keyframes gearSpin{to{transform:rotate(360deg)}}
-/* 右状态栏：右:左 = 0.382:0.618，按内容区宽度换算 */
-#sideDim{position:fixed;inset:0;z-index:19;background:rgba(4,9,10,.42);opacity:0;pointer-events:none;transition:opacity .38s var(--ease)}
-#sideDim.on{opacity:1;pointer-events:auto}
-#side{position:fixed;top:0;bottom:0;left:var(--sideL,61.8%);width:var(--sideW,38.2%);z-index:20;background:var(--card);
- border-left:1px solid var(--line);box-shadow:-14px 0 40px rgba(0,0,0,.45);
- transform:translateX(105%);transition:transform .38s cubic-bezier(.4,0,.2,1);
- padding:calc(env(safe-area-inset-top) + 20px) 12px calc(env(safe-area-inset-bottom) + 20px);
- display:flex;flex-direction:column;gap:10px}
-#side.on{transform:none}
-.srow{display:flex;flex-direction:column;gap:4px;padding:11px 2px;border-bottom:1px solid var(--line)}
-.srow span{font-size:11px;color:var(--sub)}
-.srow b{font-size:13px;word-break:break-all}
-.srow b.lv{color:var(--priL);font-size:19px}
-#side .sbtn{width:100%;margin-top:6px;padding:11px 4px;border:0;border-radius:12px;
- background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff;font:700 13px inherit;cursor:pointer}
-/* 三球：无盒、无轮廓线，靠柔辉与内发光成形；中间最近最大最低、两侧远小略高 */
-.balls{position:relative;height:330px;margin:26px 0 4px;border:0;background:transparent}
-.balls::before{content:'';position:absolute;left:50%;top:56%;width:88%;height:54%;
- transform:translate(-50%,-50%);border:0;border-radius:50%;
- background:radial-gradient(ellipse at center,transparent 50%,rgba(57,197,187,.075) 68%,transparent 80%);
- filter:blur(10px);pointer-events:none;animation:orbPulse 3.5s ease-in-out infinite}
-@keyframes orbPulse{0%,100%{opacity:.55;transform:translate(-50%,-50%) scale(1)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.04)}}
-.balls::after{content:'';position:absolute;left:50%;bottom:4%;width:80%;height:76px;
- transform:translateX(-50%);border-radius:50%;
- background:radial-gradient(ellipse at center,rgba(57,197,187,.15),transparent 70%);
- filter:blur(16px);pointer-events:none;z-index:0}
-.ball{position:absolute;left:50%;top:50%;width:150px;height:150px;margin:0;border-radius:50%;border:0;
- transform:translate(-50%,-50%);
- background:radial-gradient(circle at 34% 26%,#215352,#0d2023 72%);
- box-shadow:0 20px 46px rgba(0,0,0,.5),0 0 30px rgba(57,197,187,.13),
-  inset 0 0 34px rgba(57,197,187,.16),inset 0 2px 20px rgba(127,230,220,.07);
- display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
- cursor:pointer;user-select:none;will-change:transform,opacity}
-.ball.p0::after{content:'';position:absolute;inset:0;border-radius:50%;padding:1.5px;
- background:conic-gradient(from var(--pillAng),transparent 0 55%,var(--priL) 80%,#fff 90%,transparent 100%);
- -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
- mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;
- pointer-events:none;animation:pillEdge 2s linear infinite}
-.ball .ic{width:34px;height:34px;stroke:var(--priL)}
-.ball em{font-style:normal;font-size:14px;font-weight:700;letter-spacing:.5px}
-.ball.p0{filter:none}
-.ball.ps{filter:brightness(.8) saturate(1.05)}
-.pt{position:absolute;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;
- background:#c9fff7;box-shadow:0 0 10px var(--priL),0 0 18px var(--pri);pointer-events:none;z-index:2;opacity:1;
- animation:ptFly .55s var(--ease) forwards}
-@keyframes ptFly{to{opacity:0;transform:translate(var(--px,0),var(--py,0)) scale(.3)}}
-/* 运动轨迹：只在旋转时出现，结束后 0.6s 渐隐，不是常驻框 */
-.trail{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;overflow:visible;opacity:1}
-.trail .tl{fill:none;stroke:var(--priL);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;
- opacity:.5;filter:drop-shadow(0 0 5px var(--pri))}
-.trail.fade{opacity:0;transition:opacity .6s var(--ease)}
-/* 底部轻量状态行：只读，不参与双击 */
-.hfoot{display:flex;align-items:center;justify-content:center;gap:8px;position:relative;z-index:1;
- padding:8px 0 calc(env(safe-area-inset-bottom) + 18px);font-size:11.5px;color:var(--sub);letter-spacing:.5px}
-.hfoot .fdot{width:6px;height:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok);transition:.25s}
-.hfoot .fver{margin-left:12px;opacity:.72;font-variant-numeric:tabular-nums}
-.hfoot.down .fdot{background:var(--bad);box-shadow:0 0 8px var(--bad)}
-.homebtn{width:34px;height:34px;flex:none;border-radius:50%;border:1px solid var(--line);
- background:var(--card);color:var(--priL);display:grid;place-items:center;cursor:pointer}
-.homebtn .ic{width:18px;height:18px}
-/* ===== 公告板：两栏、面包屑、右下角操作 ===== */
-.bcrumb{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14px;font-weight:700}
-.bcrumb button{border:0;background:transparent;color:var(--priL);font:700 14px inherit;padding:2px 1px;cursor:pointer}
-.bcrumb span.sep{color:var(--sub);font-weight:400}
-.bcrumb em{font-style:normal;color:var(--txt)}
-.bgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.bitem{position:relative;min-height:92px;padding:13px 12px 12px;border:1px solid var(--line);border-radius:14px;
- background:var(--card2);display:flex;flex-direction:column;gap:6px;cursor:pointer;transition:border-color .2s,transform .15s,background .2s}
-.bitem:active{transform:scale(.97)}
-.bitem:hover{border-color:var(--pri)}
-.bitem .bic{width:26px;height:26px;stroke:var(--priL)}
-.bitem.dir .bic{stroke:var(--gold)}
-.bname{font-size:13.5px;font-weight:700;line-height:1.4;word-break:break-all;padding-right:22px}
-.bmeta{font-size:10.5px;color:var(--sub);margin-top:auto}
-.bdel{position:absolute;right:7px;bottom:7px;width:27px;height:27px;display:flex;align-items:center;justify-content:center;
- border:1px solid rgba(255,90,110,.3);border-radius:9px;background:rgba(255,90,110,.08);color:#ff98a6;cursor:pointer;padding:0}
-.bdel .ic{width:14px;height:14px}
-.badd{min-height:92px;border:1px dashed rgba(57,197,187,.5);border-radius:14px;background:rgba(57,197,187,.05);
- color:var(--priL);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:.2s}
-.badd:active{transform:scale(.97)}.badd:hover{background:rgba(57,197,187,.12)}
-.badd .ic{width:26px;height:26px}
-.btext{white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.75;color:var(--txt);margin:0;font-family:inherit}
-.bempty{color:var(--sub);font-size:13px}
-textarea.bedit{width:100%;min-height:230px;padding:13px 14px;border-radius:12px;border:1px solid var(--line);
- background:#0c181a;color:var(--txt);font-size:15px;line-height:1.7;outline:none;font-family:inherit;resize:vertical}
-textarea.bedit:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(57,197,187,.14)}
-.bfab{position:fixed;right:18px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:6;display:flex;gap:9px}
-.bfab button{width:46px;height:46px;border-radius:15px;border:1px solid var(--line);background:var(--card);
- color:var(--priL);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 6px 22px rgba(0,0,0,.45);padding:0}
-.bfab button:active{transform:scale(.94)}.bfab button.done{border-color:var(--pri);background:var(--pri);color:#04201f}
-.bfab .ic{width:21px;height:21px}
+const now = () => Date.now();
+const newId = () => crypto.randomBytes(9).toString('hex');
+const clone = o => JSON.parse(JSON.stringify(o));
 
-/* 头像：圆形小图 + 占位首字母，上传前统一压到 96px */
-.avbox{display:flex;align-items:center;gap:14px;padding:6px 2px 4px}
-.avimg{position:relative;flex:0 0 56px;width:56px;height:56px;border-radius:50%;overflow:hidden;background:rgba(57,197,187,.14);border:1px solid rgba(57,197,187,.32);cursor:pointer}
-.avimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;z-index:1}
-.avph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:var(--priL)}
-.avinfo{min-width:0}
-.avinfo .nm{font-size:24px;font-weight:800;letter-spacing:.5px;word-break:break-all}
-.avinfo .rl{display:inline-block;margin-top:8px;font-size:12.5px;font-weight:700;color:var(--priL);background:rgba(57,197,187,.14);border:1px solid rgba(57,197,187,.32);padding:4px 12px;border-radius:999px}
-.avops{display:flex;gap:8px;margin-top:10px}
-/* ===== 头像管理：与公告同款两栏，左下删除 / 右下刷新 ===== */
-.avcard{min-height:172px;padding-bottom:42px;cursor:default}
-.avcard:hover{border-color:var(--line)}
-.avthumb{width:100%;height:88px;border-radius:9px;overflow:hidden;background:rgba(57,197,187,.08);display:flex;align-items:center;justify-content:center;flex:none}
-.avthumb img{width:100%;height:100%;object-fit:contain;display:block}
-.avfail{display:none;position:absolute;color:var(--sub);font-size:11px;letter-spacing:1px}
-.avthumb{position:relative}
-.avthumb .avfail.on{display:block}
-.avthumb canvas,.avimg canvas{width:100%;height:100%;object-fit:contain;display:block}
-.avcard{min-height:196px}
-.avdiag{font-size:10px;line-height:1.35;color:var(--sub);margin-top:3px;word-break:break-all;padding-right:2px}
-.avdiag.bad{color:#ff8f8f}
-.avdiag.ok{color:#57d6b4}
-.avreup{display:inline-block;margin-top:4px;padding:3px 8px;font:600 10px inherit;letter-spacing:.5px;
- border:1px solid rgba(57,197,187,.5);border-radius:7px;background:rgba(57,197,187,.1);color:#8ff0e2}
-.avcard.avbad{border-color:rgba(255,120,120,.4)}
-.avpull{float:right;margin-top:2px;padding:5px 11px;font:600 11px inherit;letter-spacing:.6px;
- border:1px solid rgba(57,197,187,.5);border-radius:9px;background:rgba(57,197,187,.1);color:#8ff0e2;cursor:pointer}
-.avpull:active{transform:scale(.95)}
-.avpull[disabled]{opacity:.45;cursor:default}
-.avbig{width:100%;max-height:62vh;display:flex;align-items:center;justify-content:center;
- border-radius:12px;background:rgba(57,197,187,.07);overflow:hidden;padding:8px}
-.avbig img{max-width:100%;max-height:58vh;object-fit:contain;border-radius:8px;display:block}
-.avthumb canvas{width:100%;height:100%;object-fit:contain}
-.avimg canvas{position:absolute;inset:0;border-radius:50%;z-index:1}
-.avcard .bname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;word-break:normal;font-size:13px;padding-right:0}
-.avcard .bdel{left:7px;right:auto;width:auto;height:27px;padding:0 10px;font:600 11px inherit;letter-spacing:.5px}
-.avrefr{position:absolute;right:7px;bottom:7px;height:27px;padding:0 10px;display:flex;align-items:center;justify-content:center;
- border:1px solid rgba(57,197,187,.42);border-radius:9px;background:rgba(57,197,187,.1);color:var(--priL);
- font:600 11px inherit;letter-spacing:.5px;cursor:pointer;transition:.2s}
-.avrefr:active{transform:scale(.95)}.avrefr:hover{background:rgba(57,197,187,.2)}
-.bempty{color:var(--sub);font-size:13px}
-textarea.bedit{width:100%;min-height:230px;padding:13px 14px;border-radius:12px;border:1px solid var(--line);
- background:#0c181a;color:var(--txt);font-size:15px;line-height:1.7;outline:none;font-family:inherit;resize:vertical}
-textarea.bedit:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(57,197,187,.14)}
-.bfab{position:fixed;right:18px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:6;display:flex;gap:9px}
-.bfab button{width:46px;height:46px;border-radius:15px;border:1px solid var(--line);background:var(--card);
- color:var(--priL);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 6px 22px rgba(0,0,0,.45);padding:0}
-.bfab button:active{transform:scale(.94)}.bfab button.done{border-color:var(--pri);background:var(--pri);color:#04201f}
-.bfab .ic{width:21px;height:21px}
+/* ---------------- 存储层 ---------------- */
+const BLOB_KEY = 'db';
+const FILE = path.join(__dirname, '..', '.data', 'db.json');
+let store = null; // null=未探测 / 对象=Blobs / false=本地文件模式
 
-/* 头像：圆形小图 + 占位首字母，上传前统一压到 96px */
-.avbox{display:flex;align-items:center;gap:14px;padding:6px 2px 4px}
-.avimg{position:relative;flex:0 0 56px;width:56px;height:56px;border-radius:50%;overflow:hidden;background:rgba(57,197,187,.14);border:1px solid rgba(57,197,187,.32);cursor:pointer}
-.avimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;z-index:1}
-.avph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:var(--priL)}
-.avinfo{min-width:0}
-.avinfo .nm{font-size:24px;font-weight:800;letter-spacing:.5px;word-break:break-all}
-.avinfo .rl{display:inline-block;margin-top:8px;font-size:12.5px;font-weight:700;color:var(--priL);background:rgba(57,197,187,.14);border:1px solid rgba(57,197,187,.32);padding:4px 12px;border-radius:999px}
-.avops{display:flex;gap:8px;margin-top:10px}
-
-</style></head><body>
-<div id="offlineBar" style="display:none;position:fixed;top:0;left:var(--cl,0px);right:auto;width:var(--cw,100%);z-index:98;background:#c0392b;color:#fff;font-size:12px;text-align:center;padding:6px 10px"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 17.5a4 4 0 0 1 .3-8A6 6 0 0 1 18 10a3.5 3.5 0 0 1 .4 7.5H6.5Z"/><path d="M3.5 3.5 20.5 20.5"/></svg> 网络已断开 · 当前为本地界面，操作暂不可用</div>
-<div class="hd" id="ahd" style="display:none"><button class="homebtn" id="homeBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 3.5 20.5 11"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-6h4v6"/></svg></button><div class="logo"><i><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a3 3 0 0 0 0 6v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a3 3 0 0 0 0-6Z"/><path d="M12 5v2M12 10v1M12 13v1M12 18v2"/></svg></i> 取号排队</div><span class="pill off" id="pill"><b></b><span>连接中…</span></span></div>
-<div class="hometop" id="hometop">
- <div class="morb"><b>M</b></div>
- <div class="htxt" id="hUser"></div>
- <button class="gearb" id="gearBtn" aria-label="设置"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g class="gTeeth"><path d="M10.54 5.67 L10.79 3.38 L13.21 3.38 L13.46 5.67 L14.95 6.21 L16.61 4.62 L18.47 6.18 L17.19 8.09 L17.98 9.46 L20.27 9.31 L20.69 11.70 L18.49 12.34 L18.22 13.90 L20.07 15.26 L18.86 17.36 L16.75 16.43 L15.54 17.45 L16.08 19.68 L13.81 20.51 L12.79 18.45 L11.21 18.45 L10.19 20.51 L7.92 19.68 L8.46 17.45 L7.25 16.43 L5.14 17.36 L3.93 15.26 L5.78 13.90 L5.51 12.34 L3.31 11.70 L3.73 9.31 L6.02 9.46 L6.81 8.09 L5.53 6.18 L7.39 4.62 L9.05 6.21 Z"/></g><circle class="gHole" cx="12" cy="12" r="2.6"/></svg></button>
-</div>
-<div id="app" style="position:relative;z-index:1"></div>
-<div id="sideDim"></div>
-<div id="side">
- <div class="srow"><span>用户名</span><b id="sUser"></b></div>
- <div class="srow"><span>权限等级</span><b class="lv" id="sLv"></b></div>
- <button class="sbtn" id="sideLoginBtn">登录 / 注册</button>
-</div>
-<div id="modal"></div>
-<script>
-/* ===== 统一线性图标（替换全部 emoji） ===== */
-const ICON={
- ticket:'<path d="M3 9V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a3 3 0 0 0 0 6v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a3 3 0 0 0 0-6Z"/><path d="M12 5v2M12 10v1M12 13v1M12 18v2"/>',
- user:'<circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
- users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 19.5a6.5 6.5 0 0 1 13 0"/><path d="M16.5 5.2a3 3 0 0 1 0 5.6"/><path d="M17.5 14.2A5.5 5.5 0 0 1 21.5 19.5"/>',
- sliders:'<path d="M4 7h9M18 7h2M4 12h3M12 12h8M4 17h8M17 17h3"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="14.5" cy="17" r="2"/>',
- key:'<circle cx="8" cy="15" r="4"/><path d="M11 12 20 3"/><path d="M16.5 6.5 19 9"/><path d="M14 9l2.5 2.5"/>',
- list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h2M3.5 12h2M3.5 18h2"/>',
- check:'<path d="M4 12.5 9.5 18 20 6.5"/>',
- ban:'<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6 18.4 18.4"/>',
- megaphone:'<path d="M3 11v2a2 2 0 0 0 2 2h2l7 4V5L7 9H5a2 2 0 0 0-2 2Z"/><path d="M17 9a4 4 0 0 1 0 6"/><path d="M7 15.5V19h3"/>',
- sparkle:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="M19 16l.6 1.6 1.6.6-1.6.6L19 20.4l-.6-1.6-1.6-.6 1.6-.6L19 16Z"/>',
- offline:'<path d="M6.5 17.5a4 4 0 0 1 .3-8A6 6 0 0 1 18 10a3.5 3.5 0 0 1 .4 7.5H6.5Z"/><path d="M3.5 3.5 20.5 20.5"/>',
- pause:'<path d="M9 5v14M15 5v14"/>',
- play:'<path d="M8 5.5 19 12 8 18.5V5.5Z"/>',
- trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/>',
- idcard:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M5.5 16a3.5 3.5 0 0 1 7 0"/><path d="M15 10h4M15 14h4"/>',
- userplus:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 19.5a6.5 6.5 0 0 1 13 0"/><path d="M18 8v6M15 11h6"/>',
- lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><path d="M12 15v2"/>',
- plus:'<path d="M12 5v14M5 12h14"/>',
- swap:'<path d="M4 8h14l-3-3M20 16H6l3 3"/>',
- refresh:'<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/>',
- pencil:'<path d="M4 20h4L20 8l-4-4L4 16v4Z"/><path d="M14 6l4 4"/>',
- copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
- warn:'<path d="M12 4 2.5 20h19L12 4Z"/><path d="M12 10v4M12 17h.01"/>',
- gear:'<g class="gTeeth"><path d="M10.54 5.67 L10.79 3.38 L13.21 3.38 L13.46 5.67 L14.95 6.21 L16.61 4.62 L18.47 6.18 L17.19 8.09 L17.98 9.46 L20.27 9.31 L20.69 11.70 L18.49 12.34 L18.22 13.90 L20.07 15.26 L18.86 17.36 L16.75 16.43 L15.54 17.45 L16.08 19.68 L13.81 20.51 L12.79 18.45 L11.21 18.45 L10.19 20.51 L7.92 19.68 L8.46 17.45 L7.25 16.43 L5.14 17.36 L3.93 15.26 L5.78 13.90 L5.51 12.34 L3.31 11.70 L3.73 9.31 L6.02 9.46 L6.81 8.09 L5.53 6.18 L7.39 4.62 L9.05 6.21 Z"/></g><circle class="gHole" cx="12" cy="12" r="2.6"/>',
- home:'<path d="M3.5 11 12 3.5 20.5 11"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-6h4v6"/>',
- download:'<path d="M12 3v12M7.5 10.5 12 15l4.5-4.5"/><path d="M4 18v2.5h16V18"/>',
- folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/><path d="M3 11h18"/>',
- note:'<path d="M5 3h10l4 4v14H5V3Z"/><path d="M15 3v4h4"/><path d="M8 11h8M8 15h8M8 19h5"/>',
- undo:'<path d="M3 10h10a5 5 0 0 1 0 10h-3"/><path d="M7 6 3 10l4 4"/>',
- back:'<path d="M15 5l-7 7 7 7"/>',
-};
-function ic(n,cls){return `<svg class="ic${cls?' '+cls:''}" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]||''}</svg>`;}
-
-const $=s=>document.querySelector(s);
-const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const LV={0:'访客',1:'普通用户',2:'管理员',3:'ROOT'};
-let ME=null,ST={open:true,notice:'',queue:[],my:null},tab='take',auth='login',sub='',poller=null;
-let page='home';   /* home=主页 / app=A板块 / auth=主页登录注册 */
-/* 版本清单唯一真源：网页端显示、下载按钮、APP 探针都读这一份 */
-const UPDATE_SOURCES=[
- '/api/update',
- 'https://raw.githubusercontent.com/MakurMIKU/row-number/main/update.txt',
- 'https://cdn.jsdelivr.net/gh/MakurMIKU/row-number@main/update.txt',
- 'https://fastly.jsdelivr.net/gh/MakurMIKU/row-number@main/update.txt',
- 'https://gcore.jsdelivr.net/gh/MakurMIKU/row-number@main/update.txt',
- 'https://testingcf.jsdelivr.net/gh/MakurMIKU/row-number@main/update.txt',
- 'https://ghproxy.net/https://raw.githubusercontent.com/MakurMIKU/row-number/main/update.txt',
- 'https://github.moeyy.xyz/https://raw.githubusercontent.com/MakurMIKU/row-number/main/update.txt'
-];
-let WEB_VER='',APK_URL='',UP_READY=false;   /* 清单没到之前：无版本号、无链接、不跳转 */
-function fetchOne(u){
- return new Promise((res,rej)=>{
-  const to=setTimeout(()=>rej(new Error('timeout')),4000);
-  fetch(u+'?t='+Date.now(),{cache:'no-store'})
-   .then(r=>{if(!r.ok)throw new Error('bad');return r.text();})
-   .then(t=>{clearTimeout(to);(t&&/version\s*=/i.test(t))?res(t):rej(new Error('empty'));})
-   .catch(e=>{clearTimeout(to);rej(e);});
- });
+function blob() {
+  if (store !== null) return store;
+  try { store = require('@netlify/blobs').getStore('row-number'); }
+  catch (e) { store = false; }
+  return store;
 }
-function manVerOf(t){
- const m=String(t||'').match(/^\s*version\s*=\s*(\d+(?:\.\d+)*)/im);
- return m?m[1]:'0';
-}
-function manCmp(a,b){
- const x=manVerOf(a).split('.').map(n=>parseInt(n,10)||0),y=manVerOf(b).split('.').map(n=>parseInt(n,10)||0);
- for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p<q?-1:1;}return 0;
-}
-/* 同源 /api/update 读 raw 真源，一到即定案；它挂了才在其它源里按 version 取最新。
-   CDN 缓存的旧快照（version=2.21.15）不再有机会抢答。 */
-function fetchManifest(){
- return new Promise(resolve=>{
-  let best=null,left=UPDATE_SOURCES.length,done=false;
-  const finish=()=>{if(!done){done=true;resolve(best);}};
-  UPDATE_SOURCES.forEach((u,i)=>{
-   fetchOne(u).then(t=>{
-    if(i===0){if(!done){done=true;resolve(t);}return;}
-    if(!done&&(!best||manCmp(t,best)>0))best=t;
-   }).catch(()=>{}).then(()=>{if(--left===0)finish();});
-  });
-  setTimeout(finish,4000);
- });
-}
-async function loadUpdateTxt(){
- try{const t=await fetchManifest();if(!t)return false;const o={};
-  t.split(/[;\r\n]/).forEach(ln=>{const m=ln.match(/^\s*(version|url)\s*=\s*(.+?)\s*$/i);if(m)o[m[1].toLowerCase()]=m[2];});
-  /* 陈旧快照防线：同源挂了、只剩 CDN 旧缓存时，宁可显示「—」也不显示 2.21.15。
-     清单必须带 apkSha256/apkSize 且与已显示的 WEB_VER 不倒退。 */
-  const stale=(v)=>{
-   if(!/^\d+(\.\d+){1,2}$/.test(String(v||'')))return true;
-   return WEB_VER?manCmp(v,WEB_VER)<0:false;
+function def() {
+  return {
+    accounts: {}, tickets: {}, keys: {}, revoked: {}, seq: 0, open: true, notice: '', rootVer: 1,
+    /* call：全局叫号信号槽（队首消费即复位）；pending：单账号单待弹窗值，互斥；feedback：叫号反馈槽 */
+    call: null, pending: {}, feedback: null,
+    /* APP 壳专用：持久事件流，供原生前台服务在 WebView 被冻结时拉取 */
+    appEvents: {},
+    /* 公告板：扁平节点表，parent 指向所属分区（''=公告主页），kind 为 dir/txt */
+    boards: {},
+    /* 头像只留「有无」标记，图片字节存独立 blob，主库不膨胀 */
+    avatars: {}
   };
-  if(o.version&&stale(o.version))return false;
-  if(o.version)WEB_VER=o.version;
-  if(o.url){APK_URL=o.url;UP_READY=true;}
-  const e=document.getElementById('fver');if(e)e.textContent=WEB_VER||'—';
-  return UP_READY;
- }catch(e){return false;}
 }
-
-const API='/api';
-async function call(p,b){let r;
- try{r=await fetch(API+p,{method:b?'POST':'GET',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined});}
- catch(e){throw new Error('网络已断开');}
- const ct=r.headers.get('content-type')||'';if(!ct.includes('json'))throw new Error('后端未连接（HTTP '+r.status+'）');
- const j=await r.json().catch(()=>({err:'返回格式错误'}));if(j&&j.ok)return j;if(!r.ok){const er=new Error((j&&j.err)||'请求失败（HTTP '+r.status+'）');er.status=r.status;throw er;}if(j&&j.err)throw new Error(j.err);return j;}
-let toastBox=null;
-/* 顶部提示统一进一个纵向容器：连续来几条按序往下排，不再叠在同一坐标 */
-function toast(m,t,ms){
- let box=toastBox;
- if(!box||!box.isConnected){
-  box=document.createElement('div');box.id='toastBox';
-  box.style.cssText='position:fixed;left:14px;right:14px;top:calc(env(safe-area-inset-top) + 12px);z-index:99;display:flex;flex-direction:column;gap:8px;pointer-events:none';
-  document.body.appendChild(box);toastBox=box;
- }
- const d=document.createElement('div');d.className='msg '+(t||'s');
- d.style.cssText='margin:0;box-shadow:0 8px 30px rgba(0,0,0,.5);animation:dlgIn .22s ease both';
- d.textContent=m;box.appendChild(d);
- while(box.children.length>3)box.firstChild.remove();
- setTimeout(()=>{d.style.transition='opacity .25s';d.style.opacity='0';setTimeout(()=>d.remove(),260);},ms||2500);
+function norm(d) {
+  const o = Object.assign(def(), d || {});
+  for (const k of ['accounts', 'tickets', 'keys', 'revoked', 'pending', 'appEvents', 'boards', 'avatars']) if (!o[k] || typeof o[k] !== 'object') o[k] = {};
+  if (!Number.isFinite(o.seq)) o.seq = 0;
+  if (!Number.isFinite(o.rootVer)) o.rootVer = 1;
+  if (!o.call || typeof o.call !== 'object') o.call = null;
+  if (!o.feedback || typeof o.feedback !== 'object') o.feedback = null;
+  o.open = o.open !== false;
+  o.notice = String(o.notice || '');
+  return o;
 }
-function fmt(ts){if(!ts)return'';const d=new Date(ts),p=n=>String(n).padStart(2,'0');return`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;}
-function copy(t){navigator.clipboard?.writeText(t).then(()=>toast('已复制')).catch(()=>toast('复制失败，请长按选中','w'));}
-function closeModal(){$('#modal').innerHTML='';}
-function modal(html){$('#modal').innerHTML=`<div class="mask" id="mask"><div class="dlg">${html}</div></div>`;
- $('#mask').onclick=e=>{if(e.target.id==='mask')closeModal();};}
-function confirmBox(title,text,fn,danger){
- modal(`<h3>${esc(title)}</h3><div class="muted" style="margin:8px 0 4px">${text}</div>
-  <div class="row"><button class="btn ghost" id="cNo">取消</button><button class="btn ${danger?'bad':''}" id="cYes">确认</button></div>`);
- $('#cNo').onclick=closeModal;
- $('#cYes').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{await fn();closeModal();}catch(e){toast(e.message,'e');b.disabled=false;b.textContent='确认';}};}
-let pillKey='';
-function applyPill(cls,txt){const p=$('#pill');if(!p)return;const s=p.querySelector('span');if(!s)return;
- const k=cls+'|'+txt;if(pillKey===k)return;pillKey=k;p.className=cls;s.textContent=txt;}
-function setPill(){if(ST.__net===false){applyPill('pill off','网络已断开');return;}
- if(ST.__net===0){applyPill('pill off','连接中…');return;}
- applyPill('pill '+(ST.open?'on':'off'),ST.open?'正在取号':'暂停取号');}
-/* 断网优先，其次未登录；所有写操作统一过这道闸 */
-function guard(fn,min){
- if(ST.__net===false){toast('网络已断开','e');return;}
- if(!ME||ME.level<(min||1)){toast('请进入我的-登录/注册','w');return;}
- return fn();
+function fileRead() {
+  try { return norm(JSON.parse(fs.readFileSync(FILE, 'utf8'))); }
+  catch (e) { return def(); }
 }
-
-/* ===== 本地提醒偏好：音量 0-100 / 震动 / 页面闪烁 / 高光渐隐 0-1000ms =====
-   vol 默认 60：分贝线性下滑杆中段即适中音量，不再一上来就满幅吵。 */
-let vol=60,vibOn=true,flashOn=true,armFade=150,showPass=false;
-try{const v=localStorage.getItem('mkq_vol');if(v!==null)vol=Math.max(0,Math.min(100,Number(v)));
- vibOn=localStorage.getItem('mkq_vib')!=='0';flashOn=localStorage.getItem('mkq_flash')!=='0';
- const f=localStorage.getItem('mkq_armfade');if(f!==null&&/^\d+$/.test(f))armFade=Math.min(1000,Number(f));}catch(e){}
-function savePref(){try{localStorage.setItem('mkq_vol',String(vol));localStorage.setItem('mkq_vib',vibOn?'1':'0');localStorage.setItem('mkq_flash',flashOn?'1':'0');localStorage.setItem('mkq_armfade',String(armFade));}catch(e){}}
-
-/* ===== 字体大小：按比例缩放，填宽度（280-560 px，默认 360） ===== */
-const FONT_DEF=360,FONT_MIN=280,FONT_MAX=560;
-let fontW=FONT_DEF;
-try{const f=localStorage.getItem('mkq_fontw');if(f&&/^\d+$/.test(f))fontW=Math.max(FONT_MIN,Math.min(FONT_MAX,Number(f)));}catch(e){}
-function saveFontW(){try{localStorage.setItem('mkq_fontw',String(fontW));}catch(e){}}
-function fontScale(){return fontW/FONT_DEF;}
-function applyFontScale(){
- const s=fontScale();
- try{document.documentElement.style.zoom=String(s);}catch(e){}
- const rt=document.documentElement.style;
- rt.setProperty('--fscale',String(s));
- rt.setProperty('--fw',(720/s).toFixed(1)+'px');   /* 缩放后不撑出屏幕 */
- try{document.cookie='mkq_fscale='+s.toFixed(3)+';path=/;max-age=31536000';}catch(e){}
+function fileWrite(d) {
+  fs.mkdirSync(path.dirname(FILE), { recursive: true });
+  fs.writeFileSync(FILE, JSON.stringify(d));
 }
-applyFontScale();
-function fontWDlg(){
- modal(`<h3>字体大小（填宽度 px）</h3>
-  <div class="danger">按比例缩放 · 范围 ${FONT_MIN}-${FONT_MAX} px · 默认 ${FONT_DEF} px · 特殊元素按比例缩放</div>
-  <input id="fontWIn" type="text" inputmode="numeric" autocomplete="off" value="${fontW}">
-  <div class="row"><button class="btn ghost" id="cNo">取消</button><button class="btn ok" id="cYes">确认</button></div>`);
- const inp=$('#fontWIn');
- inp.oninput=()=>{const c=inp.value.replace(/\D/g,'');if(c!==inp.value)inp.value=c;};
- $('#cNo').onclick=closeModal;
- $('#cYes').onclick=()=>{
-  const n=Number(inp.value.replace(/\D/g,'')||FONT_DEF);
-  if(n<FONT_MIN||n>FONT_MAX){toast('需在 '+FONT_MIN+'-'+FONT_MAX+' px 之间','e');return;}
-  fontW=n;saveFontW();applyFontScale();closeModal();render();toast('字体已按比例缩放至 '+fontW+'px');
- };
-}
-/* ===== 当前状态码：包含本端所有「有选项」的改动值 =====
-   两端自适应：网页端没有悬浮球选项，码里就不含 FLT；同一份码可跨端互导。 */
-function stateObj(){
- const o={vol:vol,vib:vibOn?1:0,flash:flashOn?1:0,arm:armFade,font:fontW};
- if(typeof FLT!=='undefined'){
-  o.flt={};for(const k of Object.keys(FLT_DEF))o.flt[k]=FLT[k];
- }
- return o;
-}
-function stateCheck(t){let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))>>>0;return h.toString(36);}
-function stateCode(){
- const j=JSON.stringify(stateObj());
- let b='';try{b=btoa(unescape(encodeURIComponent(j)));}catch(e){b=btoa(j);}
- return 'MKQ1.'+b+'.'+stateCheck(b);
-}
-function stateParse(c){
- const m=/^MKQ1\.([A-Za-z0-9+/=]+)\.([a-z0-9]+)$/.exec(String(c||'').trim());
- if(!m||stateCheck(m[1])!==m[2])return null;
- try{return JSON.parse(decodeURIComponent(escape(atob(m[1]))));}catch(e){try{return JSON.parse(atob(m[1]));}catch(e2){return null;}}
-}
-function stateApply(o){
- if(!o||typeof o!=='object')return false;
- const num=(v,d,lo,hi)=>{const n=Number(v);return isFinite(n)?Math.max(lo,Math.min(hi,n)):d;};
- vol=num(o.vol,60,0,100);vibOn=o.vib!==0;flashOn=o.flash!==0;
- armFade=Math.round(num(o.arm,150,0,1000));fontW=Math.round(num(o.font,FONT_DEF,FONT_MIN,FONT_MAX));
- savePref();saveFontW();applyFontScale();applyArmFade();
- if(typeof FLT!=='undefined'&&o.flt&&typeof o.flt==='object'){
-  const F=Object.assign({},FLT_DEF);
-  const dd={alpha:[0,100],r:[10,500],idle:[0,10000],fade:[0,1000]};
-  for(const k of Object.keys(FLT_DEF)){
-   if(!(k in o.flt))continue;
-   const v=o.flt[k];
-   if(dd[k])F[k]=Math.round(num(v,FLT_DEF[k],dd[k][0],dd[k][1]));
-   else if(k==='mode')F[k]=(v==='fixed'||v==='edge')?v:FLT_DEF[k];
-   else if(k==='callPref')F[k]=(v===1||v===2)?v:FLT_DEF[k];
-   else if(k==='x'||k==='y')F[k]=(v===null||v===undefined)?null:num(v,null,-100000,100000);
-   else F[k]=!!v;
+async function read() {
+  const s = blob();
+  if (s) {
+    const txt = await s.get(BLOB_KEY);
+    if (txt) return norm(JSON.parse(txt));
+    /* 首次运行：允许用 DB_SEED（旧站导出的 JSON 字符串）或本地文件做种子 */
+    let seed = def();
+    try { if (ENV.DB_SEED) seed = JSON.parse(ENV.DB_SEED); else seed = fileRead(); } catch (e) { /* 用空库 */ }
+    seed = norm(seed);
+    /* 兼容旧版数据：账号自带的秘钥回填 bound，避免被别人拿去注册 */
+    for (const [u, acc] of Object.entries(seed.accounts)) {
+      if (acc && acc.key) { const k = Object.values(seed.keys).find(x => x.code === acc.key.code); if (k) k.bound = u; }
+    }
+    await s.set(BLOB_KEY, JSON.stringify(seed));
+    return seed;
   }
-  FLT=F;
-  try{saveFLT();applyFloatVars();applyArmFade();pushFloatConfig();applyFloat();}catch(e){}
- }
- return true;
+  return fileRead();
 }
-function stateCopyDlg(){
- modal(`<h3>当前状态码</h3>
-  <div class="danger">包含本端所有可改动的设置值</div>
-  <textarea id="stOut" rows="4" readonly style="width:100%;font-size:11px;word-break:break-all"></textarea>
-  <div class="row"><button class="btn ok" id="stCopy">复制</button><button class="btn ghost" id="stNo">关闭</button></div>`);
- const t=$('#stOut');if(t)t.value=stateCode();
- $('#stNo').onclick=closeModal;
- $('#stCopy').onclick=()=>{copy(stateCode());};
+async function write(d) {
+  const s = blob();
+  if (s) { await s.set(BLOB_KEY, JSON.stringify(d)); return; }
+  fileWrite(d);
 }
-function stateImportDlg(){
- modal(`<h3>导入状态码</h3>
-  <div class="danger">整份覆盖本端所有可改动设置值</div>
-  <textarea id="stIn" rows="4" placeholder="粘贴 MKQ1. 开头的状态码" style="width:100%;font-size:11px"></textarea>
-  <div class="row"><button class="btn ok" id="stGo">导入</button><button class="btn ghost" id="stNo">取消</button></div>`);
- $('#stNo').onclick=closeModal;
- $('#stGo').onclick=()=>{
-  const o=stateParse($('#stIn').value);
-  if(!o){toast('状态码无效或已损坏','e');return;}
-  stateApply(o);closeModal();render();toast('状态码已导入');
- };
+function sweepRevoked(db) {
+  for (const [sid, exp] of Object.entries(db.revoked || {})) if (exp < now()) delete db.revoked[sid];
 }
-
-function applyArmFade(){document.documentElement.style.setProperty('--armFade',armFade+'ms');}
-applyArmFade();
-/* 「稍后」只压当前这一次叫号：用 pending 的类型+时间戳做身份，新一轮叫号 at 变化即失效 */
-let pendingShownKey=null,AC=null;
-const pendingKey=p=>p?p.type+':'+p.at:'';
-const pendingSuppressed=p=>p&&p.type==='called'&&pendingShownKey===pendingKey(p);
-function audio(){
- try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;
-  if(!AC)AC=new C();
-  if(AC.state==='suspended')AC.resume().catch(()=>{});
-  return AC;
- }catch(e){return null;}
-}
-['pointerdown','touchend','click','keydown'].forEach(ev=>
- document.addEventListener(ev,()=>{const c=audio();if(c&&c.state==='suspended')c.resume().catch(()=>{});},{passive:true,once:false}));
-/* 0-100 按分贝线性映射（D=40dB）：每 1% 约 0.4dB，全程听感均匀。
-   直接拿 vol/100 当幅度会让 1%~5% 跳变、5%~100% 几乎听不出差别。 */
-function volGain(v){if(v<=0)return 0;if(v>=100)return .9;
- return .9*Math.pow(10,-40*(1-v/100)/20);}
-function beep(c,t){
- const g0=volGain(vol);if(g0<=0)return;
- try{
-  const g=c.createGain();
-  g.gain.setValueAtTime(.0001,t);
-  g.gain.exponentialRampToValueAtTime(g0,t+.015);
-  g.gain.setValueAtTime(g0,t+.20);
-  g.gain.exponentialRampToValueAtTime(.0001,t+.34);
-  g.connect(c.destination);
-  [[880,'triangle',.7],[1320,'sine',.35]].forEach(([f,ty,v])=>{
-   const o=c.createOscillator(),gg=c.createGain();
-   o.type=ty;o.frequency.setValueAtTime(f,t);gg.gain.value=v;
-   o.connect(gg);gg.connect(g);o.start(t);o.stop(t+.35);
+/* 同一实例内把「读-改-写」串行化，避免并发请求互相覆盖（跨实例仍无分布式锁） */
+let chain = Promise.resolve();
+function mutate(fn) {
+  const run = chain.then(async () => {
+    const db = await read();
+    const out = await fn(db);
+    sweepRevoked(db);
+    await write(db);
+    return out;
   });
- }catch(e){}
+  chain = run.catch(() => {});
+  return run;
 }
-function playDing(){
- if(vol<=0)return;
- const c=audio();if(!c)return;
- const fire=()=>{for(let i=0;i<5;i++)beep(c,c.currentTime+.04+i*.42);};
- if(c.state==='running')fire();
- else c.resume().then(()=>setTimeout(fire,60)).catch(()=>{});
-}
-function capPlugin(n){try{return (window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins[n])||null;}catch(e){return null;}}
-const capOn=()=>!!(window.Capacitor&&window.Capacitor.Plugins);
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-async function vibrate5(){
- if(!vibOn)return false;
- const H=capPlugin('Haptics');
- if(H){try{for(let i=0;i<5;i++){await H.vibrate({duration:180});await sleep(240);}return true;}catch(e){}}
- try{if(typeof navigator.vibrate==='function')return !!navigator.vibrate([180,240,180,240,180,240,180,240,180]);}catch(e){}
- return false;
-}
-function flash5(){
- if(!flashOn)return;
- try{
-  let d=document.getElementById('mkflash');
-  if(!d){d=document.createElement('div');d.id='mkflash';
-   d.style.cssText='position:fixed;inset:0;z-index:60;pointer-events:none;background:rgba(57,197,187,.30);opacity:0';
-   document.body.appendChild(d);}
-  d.style.animation='none';void d.offsetWidth;d.style.animation='mkflash .42s ease 5';
-  setTimeout(()=>{try{d.style.animation='';}catch(e){}},2400);
- }catch(e){}
-}
-function statusNotice(){/* 静默：状态栏提示整条链已移除，任何残留调用都不发声不报错 */}
-function notifyCall(no){playDing();vibrate5();flash5();}
 
-/* ===== 信号弹窗 ===== */
-let appAck=[];
-function ackEvent(id){if(!id)return;appAck.push(id);call('/app/sync',{ack:[id]}).catch(()=>{});}
-function ackFlush(){if(!appAck.length)return[];const a=appAck.splice(0);call('/app/sync',{ack:a}).catch(()=>appAck.push(...a));return a;}
-function showPending(p,ackId){
- if(p.type==='called'){
-  modal(`<h3>${ic('sparkle')} 已经轮到你喽</h3><div class="muted">叫号人：${esc(p.by||'管理员')} · ${fmt(p.at)}</div>
-   <button class="btn g" id="fbYes">提示管理员</button><button class="btn ghost" id="fbLater">稍后</button>`);
-  $('#fbLater').onclick=()=>{closeModal();pendingShownKey=pendingKey(p);};
-  $('#fbYes').onclick=async e=>{const b=e.currentTarget;b.disabled=true;
-   try{await call('/feedback',{});closeModal();pendingShownKey=null;ST.pending=null;ackEvent(ackId);toast('已提示管理员');await refresh();}
-   catch(x){toast(x.message,'e');b.disabled=false;}};
- }else{
-  modal(`<h3>${ic(p.type==='done'?'check':'ban')} ${p.type==='done'?'你已经被消号':'你已经被移出队列'}</h3>
-   <div class="muted">操作人：${esc(p.by||'?')} · ${fmt(p.at)}</div>
-   <button class="btn" id="akOk">知道了</button>`);
-  $('#akOk').onclick=async()=>{closeModal();ST.pending=null;try{await call('/ack',{});}catch(e){}ackEvent(ackId);};
- }
+/* ---------------- 通用工具 ---------------- */
+class HttpError extends Error {
+  constructor(status, msg) { super(msg); this.status = status; }
 }
-function showFeedback(f,ackId){
- modal(`<h3>${ic('megaphone')} 已经收到（账户 ${esc(f.user)}）的叫号反馈</h3>
-  <div class="muted">是否消号？队首仍是该账户才会执行，避免误消新队首。</div>
-  <div class="row"><button class="btn ghost" id="fbNo">暂不</button><button class="btn ok" id="fbDone">确认消号</button></div>`);
- $('#fbNo').onclick=async()=>{closeModal();ST.feedback=null;try{await call('/feedbackack',{});}catch(e){}ackEvent(ackId);};
- $('#fbDone').onclick=async e=>{const b=e.currentTarget;b.disabled=true;
-  try{await call('/admin/done',{user:f.user});ST.feedback=null;closeModal();ackEvent(ackId);toast('已消号');await refresh();render();}
-  catch(x){toast(x.message,'e');ST.feedback=null;try{await call('/feedbackack',{});}catch(_){}b.disabled=false;ackEvent(ackId);}};
+const fail = (s, m) => { throw new HttpError(s, m); };
+
+function send(res, code, data, headers) {
+  if (res.headersSent || res.writableEnded) return;
+  const b = JSON.stringify(data);
+  const sc = headers && (headers['Set-Cookie'] || headers['set-cookie']);
+  if (sc) res.setHeader('Set-Cookie', Array.isArray(sc) ? sc.map(String) : String(sc));
+  res.writeHead(code, Object.assign({
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': Buffer.byteLength(b),
+    'Cache-Control': 'no-store'
+  }, headers || {}));
+  res.end(b);
 }
-async function appSyncFlow(){
- let j;try{j=await call('/app/sync',{ack:ackFlush()});}catch(e){return;}
- for(const ev of (j.events||[])){
-  if(ev.type==='call'){
-   try{const r=await call('/callconsume',{token:ev.token});pendingShownKey=null;notifyCall(r.no||ev.no);}catch(e){}
-   ackEvent(ev.id);
-  }else if(ev.type==='pending'){
-   if(!$('#mask')&&!pendingSuppressed({type:ev.kind,at:ev.at}))showPending({type:ev.kind,by:ev.by,at:ev.at},ev.id);
-  }else if(ev.type==='feedback'){
-   if(!$('#mask'))showFeedback({user:ev.user},ev.id);
+function body(req) {
+  return new Promise(ok => {
+    let b = '', done = false;
+    const end = () => { if (done) return; done = true; try { ok(JSON.parse(b || '{}')); } catch (e) { ok({}); } };
+    req.on('data', c => {
+      if (done) return;
+      b += c;
+      if (b.length > 1e6) { end(); return; } // 超限直接按空体结束，不挂起请求
+    });
+    req.on('end', end);
+  });
+}
+function cookie(req) {
+  const o = {};
+  String(req.headers.cookie || '').split(';').forEach(p => {
+    const i = p.indexOf('=');
+    if (i < 1) return;
+    try { o[p.slice(0, i).trim()] = decodeURIComponent(p.slice(i + 1).trim()); } catch (e) { /* 忽略坏 cookie */ }
+  });
+  return o;
+}
+const valUser = u => /^[A-Za-z0-9_]{3,20}$/.test(u);
+const valPass = p => typeof p === 'string' && p.length >= 6 && p.length <= 64;
+
+function b64u(b) {
+  return (Buffer.isBuffer(b) ? b : Buffer.from(String(b), 'utf8'))
+    .toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function u64u(s) { return Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '/'), 'base64'); }
+const mac = d => crypto.createHmac('sha256', SECRET).update(d).digest();
+function sign(u, ver) {
+  const h = b64u(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const p = b64u(JSON.stringify({ u, v: ver || 1, sid: newId(), exp: now() + SESSION_MS }));
+  return h + '.' + p + '.' + b64u(mac(h + '.' + p));
+}
+function verify(t) {
+  try {
+    const [h, p, s] = String(t || '').split('.');
+    if (!h || !p || !s) return null;
+    const x = mac(h + '.' + p), y = u64u(s);
+    if (x.length !== y.length || !crypto.timingSafeEqual(x, y)) return null;
+    const c = JSON.parse(u64u(p).toString('utf8'));
+    if (!c.u || !Number.isFinite(c.exp) || c.exp < now()) return null;
+    return c;
+  } catch (e) { return null; }
+}
+function loginCookie(tok) {
+  return COOKIE + '=' + tok + '; HttpOnly; SameSite=Lax; Path=/; Max-Age=' + Math.floor(SESSION_MS / 1000);
+}
+const clearCookie = COOKIE + '=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0';
+
+/* ---------------- 账号与权限 ---------------- */
+const ROOT_BASE = { user: null, pass: null, level: LV.ROOT, name: 'ROOT', createdAt: 0, lastLoginAt: 0, disabled: false, isRoot: true, key: null, ver: 1 };
+function find(db, name) {
+  if (name === ROOT_USER) return Object.assign({}, ROOT_BASE,
+    { user: ROOT_USER, pass: ROOT_PASS, ver: db.rootVer || 1,
+      prefix: db.rootPrefix || null });
+  return db.accounts[name] || null;
+}
+const verOf = a => a ? (a.ver || 1) : 0;
+function bumpUser(db, user) {
+  if (user === ROOT_USER) { db.rootVer = (db.rootVer || 1) + 1; return db.rootVer; }
+  const a = db.accounts[user];
+  if (!a) return 0;
+  a.ver = (a.ver || 1) + 1;
+  return a.ver;
+}
+function identity(a, withSecret) {
+  if (!a) return { user: null, name: null, prefix: null, level: LV.VISITOR, disabled: false, isRoot: false, ver: 0, avatarAt: 0 };
+  const o = { user: a.user, name: a.name || null, prefix: a.prefix || null,
+    level: a.isRoot ? LV.ROOT : a.level, disabled: !!a.disabled, isRoot: !!a.isRoot, ver: verOf(a),
+    avatarAt: 0 };   /* 服务端权威标记由 authView 补，冷启动重建登录态也不丢头像 */
+  if (withSecret) { const p = pub(a); o.pass = p.pass; o.key = p.key; o.keyUsed = p.keyUsed; }
+  return o;
+}
+/** 身份视图 + 头像标记：/status 与 /login 都走这里，头像状态随身份一起下发 */
+function authView(a, withSecret, db) {
+  return Object.assign(identity(a, withSecret),
+    { avatarAt: a ? ((db && db.avatars && db.avatars[a.user]) || 0) : 0 });
+}
+function me(db, req) {
+  const c = verify(cookie(req)[COOKIE]);
+  if (!c) return null;
+  const a = find(db, c.u);
+  if (!a || a.disabled || verOf(a) !== c.v) return null;
+  if (c.sid && db.revoked && db.revoked[c.sid]) return null; // 单设备登出黑名单
+  return a;
+}
+async function need(req, min) {
+  const db = await read();
+  const a = me(db, req);
+  if (!a) fail(401, '请先登录');
+  if (a.disabled) fail(403, '账号已禁用');
+  if (min && (a.isRoot ? LV.ROOT : a.level) < min) fail(403, '无权限');
+  return { db, a };
+}
+const lvl = a => a.isRoot ? LV.ROOT : a.level;
+function canManage(actor, target) {
+  if (!target || target.isRoot) return false;
+  if (actor.isRoot) return target.level < LV.ROOT;
+  return lvl(actor) >= LV.ADMIN && target.level === LV.USER;
+}
+function pub(a) {
+  return {
+    user: a.user, name: a.name || null, prefix: a.prefix || null,
+    level: lvl(a), isRoot: !!a.isRoot, disabled: !!a.disabled,
+    createdAt: a.createdAt || 0, lastLoginAt: a.lastLoginAt || 0,
+    pass: a.pass, key: a.key && !a.key.used ? a.key.code : null, keyUsed: !!(a.key && a.key.used)
+  };
+}
+function genKey() {
+  return 'PP-' + crypto.randomBytes(4).toString('hex').toUpperCase() + '-' + crypto.randomBytes(4).toString('hex').toUpperCase();
+}
+/* 秘钥统一按大写比对；注册/查重/解绑都走同一套，避免大小写不一致留下的幽灵秘钥 */
+const keyEq = (a, b) => String(a || '').toUpperCase() === String(b || '').toUpperCase();
+function hasKey(db, code) { return Object.values(db.keys).some(k => keyEq(k.code, code)); }
+function findKey(db, code) { return Object.values(db.keys).find(k => keyEq(k.code, code)) || null; }
+function newKeyCode(db, tag) {
+  for (let i = 0; i < 30; i++) {
+    const a = tag || crypto.randomBytes(4).toString('hex').toUpperCase();
+    const c = 'PP-' + a + '-' + crypto.randomBytes(4).toString('hex').toUpperCase();
+    if (!hasKey(db, c)) return c;
   }
- }
+  return null;
 }
-async function checkSignals(){
- if(!ME||ME.disabled)return;
- if(capOn()&&ST.appSync){await appSyncFlow();return;}
- if(ST.call&&ST.call.token&&ST.my&&ST.my.pos===1&&ST.call.user===ME.user){
-  const no=ST.my.no;
-  try{const j=await call('/callconsume',{token:ST.call.token});ST.call=null;pendingShownKey=null;
-   ST.pending={type:'called',by:j.by,at:j.at};notifyCall(no);}catch(e){}
- }
- if($('#mask'))return;
- if(ST.pending&&!pendingSuppressed(ST.pending))showPending(ST.pending);
- else if(ST.feedback)showFeedback(ST.feedback);
+/* 删除秘钥时同步清掉账号侧的引用，账号会显示「（无）」 */
+function unlinkKey(db, k) {
+  if (!k) return;
+  for (const acc of Object.values(db.accounts)) {
+    if (acc && acc.key && keyEq(acc.key.code, k.code)) acc.key = null;
+  }
+  delete db.keys[k.id];
 }
-
-/* ===== 登录 / 注册 ===== */
-function authHTML(){
- const reg=auth==='reg';
- return `<div class="card"><h2>${ic(reg?'sparkle':'key')} ${reg?'秘钥注册':'登录'}</h2>
- ${reg?`<label>秘钥</label><input id="key" class="mono" placeholder="PP-XXXX-XXXX" autocomplete="off">`:''}
- <label>用户名</label><input id="user" autocomplete="username">
- <label>密码</label><input id="pass" type="password" autocomplete="${reg?'new-password':'current-password'}" placeholder="至少 6 位">
- <button class="btn g" id="authBtn">${reg?'注册并进入':'登录'}</button>
- <button class="btn ghost" id="swapBtn" style="margin-top:10px">${reg?'已有账号？去登录':'没有账号？用秘钥注册'}</button>
- <button class="btn ghost" id="authBackBtn" style="margin-top:10px">返回</button></div>`;
-}
-function bindAuth(){
- const back=$('#authBackBtn');if(back)back.onclick=()=>{sub='';if(page==='auth')page='home';render();};
- $('#swapBtn').onclick=()=>{auth=auth==='reg'?'login':'reg';render();};
- const go=async b=>{const user=$('#user').value.trim(),pass=$('#pass').value;
-  if(auth==='reg'){const key=$('#key').value.trim();if(!key||!user||!pass)return toast('请完整填写','e');}
-  else if(!user||!pass)return toast('请填写用户名和密码','e');
-  b.disabled=true;b.innerHTML='<span class="spin"></span>';
-  try{const j=await call(auth==='reg'?'/register':'/login',{user,pass,key:$('#key')?$('#key').value.trim():undefined});
-   ME=j.auth||null;saveMe();netFail=0;netTip('');sub='';if(page==='auth')page='home';else tab='take';ST=Object.assign({},ST,{auth:ME});render();avatarBoot();await bootSilent();}catch(e){toast(e.message,'e');b.disabled=false;b.textContent=auth==='reg'?'注册并进入':'登录';}};
- $('#authBtn').onclick=e=>go(e.target);
- $('#pass').onkeydown=e=>{if(e.key==='Enter')go($('#authBtn'));};
-}
-function viewAuth(){return authHTML();}
-
-/* ===== 取号页 ===== */
-function queueHTML(){
- if(!ST.queue.length)return '<div class="empty">还没人排队</div>';
- return '<div class="qlist">'+ST.queue.map(t=>`<div class="qi ${t.mine?'me':''}">
-  <div class="q1"><span class="n">第 ${t.pos} 位</span><span class="nm txt">${disp(t.user,t.prefix)}${t.mine?'（我）':''}</span></div>
-  <div class="q2">${(ME&&ME.level>=2&&t.pos===1)?`<button class="mini p" data-done="${t.no}">消号</button>`:''}
-  ${(t.mine||(ME&&ME.level>=2))?`<button class="mini d" data-cancel="${t.no}">${t.mine?'移出队列':'移除'}</button>`:''}
-  <button class="mini" data-qdetail="${t.no}">详情</button></div>
-  <div class="q3 tm txt">${fmt(t.at)}</div>
- </div>`).join('')+'</div>';
-}
-/* 排队详情：完整展示字段，不再依赖省略号 */
-function fmtFull(ts){if(!ts)return'—';const d=new Date(ts),p=n=>String(n).padStart(2,'0');
- return`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;}
-function waited(ts){
- const sec=Math.max(0,Math.floor((Date.now()-(ts||Date.now()))/1000));
- return sec>=60?`${Math.floor(sec/60)} 分钟`:`${sec} 秒`;  /* ≥1 分钟按分钟、秒钟向下舍；<1 分钟按秒 */
-}
-function queueDetail(b){
- const no=b.dataset.qdetail;
- const t=(ST.queue||[]).find(x=>x.no===no||String(x.pos)===String(no));
- if(!t)return;
- modal(`<h3>${ic('list')} 排队详情</h3>
-  <div class="kv"><span>队列顺序</span><code class="txt">第 ${t.pos} 位 · ${esc(t.no)} 号</code></div>
-  <div class="kv"><span>排队用户名</span><code class="txt">${disp(t.user,t.prefix)}</code></div>
-  <div class="kv"><span>用户名前缀</span><code class="txt">${t.prefix?esc(t.prefix):'（无）'}</code></div>
-  <div class="kv"><span>排队时间</span><code class="txt">${fmtFull(t.at)}</code></div>
-  <div class="kv"><span>已等待</span><code class="txt" id="qWait">${waited(t.at)}</code></div>
-  <button class="btn ghost" id="cNo">关闭</button>`);
- $('#cNo').onclick=closeModal;
- /* 已等待实时刷新：弹窗关掉后自动收尾，不依赖全局状态 */
- let waitTimer=setInterval(()=>{
-  const el=$('#qWait');if(!el){clearInterval(waitTimer);return;}
-  el.textContent=waited(t.at);
- },250);
-}
-function viewTake(){
- const canAd=ME&&ME.level>=2;
- return `<div class="card hi"><h2>${ic('ticket')} 取号排队 <span class="n">${ST.queue.length} 人在排</span></h2>
-  ${ST.notice?`<div class="msg w">${ic('megaphone')} ${esc(ST.notice)}</div>`:''}
-  ${ST.my?`<div class="mytk"><div class="no">${esc(ST.my.no)}</div><div class="lb">我 的 号 · 第 ${ST.my.pos} 位</div></div>`
-   :`<div class="empty">${ST.open?'点下面按钮取一个号':'当前暂停取号'}</div>`}
-  ${!ST.my?`<button class="btn ok" id="takeBtn" ${(canAd||(ME&&ME.level>=1))&&!ST.open?'disabled':''}>立即取号</button>`:''}
-  ${canAd?`<button class="btn ${ST.open?'warn':'ok'}" id="toggleBtn">${ic(ST.open?'pause':'play')} ${ST.open?'关闭取号':'开启取号'}</button>`:''}
-  ${canAd?`<div class="row" style="margin-top:8px"><button class="btn ghost sm" id="nextBtn">叫下一个</button><button class="btn ghost sm" id="resetBtn">${ic('trash')} 清空队列</button></div>`:''}
- </div>
- <div class="card"><h2>${ic('list')} 排队列表</h2>${queueHTML()}</div>`;
+/* 删除账户后的被动清理：绑定过、被其使用过的秘钥一并回收 */
+function purgeUserKeys(db, u) {
+  for (const k of Object.values(db.keys)) {
+    if (k.bound === u || k.usedBy === u) delete db.keys[k.id];
+  }
 }
 
-/* ===== 我的 ===== */
-function settingsHTML(){
- return `<div class="card big">
-  <div class="sbox"><h3>设置</h3>
-   <div class="setrow"><span>音量大小</span><input type="range" id="volRange" min="0" max="100" step="1" value="${vol}"><b id="volVal">${vol}%</b></div>
-   <div class="setrow"><span>震动开关</span><button class="sw ${vibOn?'on':''}" id="vibBtn">${vibOn?'开':'关'}</button></div>
-   <div class="setrow"><span>页面闪烁</span><button class="sw ${flashOn?'on':''}" id="flashBtn">${flashOn?'开':'关'}</button></div>
-   <div class="setrow"><span>高光渐隐时间</span><button class="numbox" id="armFadeBtn">${armFade} ms</button></div>
-   <div class="setrow"><span>字体大小</span><button class="numbox" id="fontWBtn">${fontW} px</button></div>
-   <div class="subbox">按比例缩放，填宽度（${FONT_MIN}-${FONT_MAX} px，默认 ${FONT_DEF} px）· 特殊元素按比例缩放</div>
-  </div>
-  <div class="sbox"><h3>状态码</h3>
-   <div class="subbox">当前状态码包含本端所有可改动的设置值</div>
-   <div class="setrow"><span>当前状态码</span><button class="numbox sm" id="stCopyBtn" data-now>复制</button><button class="numbox sm" id="stImportBtn" data-now>导入</button></div>
-  </div>
-  <div class="sbox"><h3>帮助</h3>
-   <div class="helpbox">注意事项<br>该项目较为依赖网络稳定性，如若有使用不便，请予以理解。</div>
-  </div>
-  <div class="mail">作者邮箱:3777844004@qq.com</div>
- </div>`;
+/* ---- 信号槽级联清理：任何离队动作都必须先清槽，再写回执 ----
+   清掉该账号的「已叫号」值、指向它的反馈槽、以及相关的全局叫号槽，
+   否则会出现「人已离队还弹叫号」「管理员弹是否消号却误消新队首」等幽灵提醒。 */
+/* 回收某账号的待发事件（可选限定类型），避免已被消费/已离队的信号又被 APP 拉响一次 */
+function dropEvents(db, u, type) {
+  if (!u) return;
+  for (const [id, e] of Object.entries(db.appEvents)) if (e.user === u && (!type || e.type === type)) delete db.appEvents[id];
 }
-/* ===== 用户名前缀 / 邮箱登录 / 第三方登录 ===== */
-function disp(u,p){return (p?`[${esc(String(p))}]`:'')+esc(u||'');}
-function pfxLimit(lv){const c=caps().features.prefix;
- return (c&&c.limits&&Number(c.limits[String(lv)]))||(lv>=3?64:lv>=2?8:5);}
-function pfxDlg(target,cur){
- const lv=target?ME.level:ME.level,lim=pfxLimit(lv);
- modal(`<h3>${ic('idcard')} ${target?'给 '+esc(target)+' 设置前缀':'设置用户名前缀'}</h3>
-  <div class="danger">权限 ${ME.level} · 可设 1-${lim} 字符（中文算 1 字）${ME.level>=3?' · ROOT 不限字符种类':''}</div>
-  <label>前缀</label><input id="pfxIn" maxlength="${lim*4}" value="${esc(cur||'')}" placeholder="例如：常德 / 一班 / A组">
-  <button class="btn g" id="pfxGo">保存</button>
-  <button class="btn ghost" id="pfxNo">取消</button>`);
- $('#pfxNo').onclick=closeModal;
- $('#pfxGo').onclick=async b=>{
-  const x=$('#pfxIn').value;
-  if(Array.from(x).length<1||Array.from(x).length>lim){toast('需 1-'+lim+' 字符','e');return;}
-  b.disabled=true;
-  try{await call(target?'/admin/prefix':'/prefix',target?{user:target,prefix:x}:{prefix:x});
-   closeModal();toast('前缀已设置');if(ME&&!target)ME.prefix=x;await refresh();render();}
-  catch(e){toast(e.message,'e');b.disabled=false;}
- };
+function purgeSignals(db, u) {
+  if (!u) return;
+  if (db.pending) delete db.pending[u];
+  if (db.feedback && db.feedback.user === u) clearFeedback(db);
+  if (db.call && db.call.user === u) db.call = null;
+  /* 待发事件一并回收：人已离队，不该再被 APP 后台服务拉去响铃 */
+  dropEvents(db, u);
 }
-async function pfxDel(target){
- try{await call(target?'/admin/prefix/del':'/prefix/del',target?{user:target}:{});
-  if(ME&&!target)ME.prefix=null;toast('前缀已清除');await refresh();render();}
- catch(e){toast(e.message,'e');}
+/* 反馈槽是给「点提醒下一个的那个人」的：谁叫号，就只提醒谁。
+   APP 壳同一条规则：emit 只写进 by 的事件流，别的管理员拉不到。 */
+function emitCaller(db, by, payload) { emit(db, by || ROOT_USER, 'feedback', payload); }
+/* 反馈槽撤销时，级联回收发给叫号人的那条待发事件，避免幽灵弹窗 */
+function clearFeedback(db) {
+  if (!db.feedback) return;
+  dropEvents(db, db.feedback.by || ROOT_USER, 'feedback');
+  db.feedback = null;
 }
-/* 进详情页时补一次头像标记（仅作兼容，显示不再依赖它） */
-async function meSync(){
- try{const j=await call('/me');if(ME){ME.avatarAt=j.avatarAt||0;saveMe();}}
- catch(e){}
+/* APP 壳专用：把每次信号变化落成一条可拉取的持久事件。
+   网页轮询被 WebView 冻结时，原生前台服务靠它照样能拿到叫号。 */
+const APP_EVENT_MS = 7 * 24 * 60 * 60 * 1000;
+function emit(db, user, type, payload) {
+  if (!user) return;
+  const id = newId();
+  db.appEvents[id] = { id, user, type, at: now(), payload: payload || {} };
+  const es = Object.values(db.appEvents).sort((a, b) => a.at - b.at);
+  let over = Math.max(0, es.length - 200);
+  for (const e of es) {
+    if (e.at + APP_EVENT_MS < now() || over > 0) { delete db.appEvents[e.id]; if (over > 0) over--; }
+  }
 }
-/* ===== 头像：按「用户名.png」寻址，进 APP 请求一次并缓存下来显示 =====
-   缓存优先离线可见；每次进 APP 都重新拉一次，后来上传的会覆盖同名文件。 */
-function avFileUrl(u){return API+'/avatar/'+encodeURIComponent(u)+'.png';}
-function avCacheKey(u){return 'mkq_av_'+u;}
-function avCached(u){
- try{const v=localStorage.getItem(avCacheKey(u));return v&&v.indexOf('data:image/')===0?v:'';}catch(e){return '';}
+/* 单一真源：一个账号最多挂一个待弹窗值，回执优先于任何叫号类值 */
+function setPending(db, u, type, by, extra) {
+  purgeSignals(db, u);                       // ① 先清槽（含待发事件）
+  db.pending[u] = { type, by, at: now() };  // ② 再写回执
+  emit(db, u, 'pending', { kind: type, by, no: (extra && extra.no) || null }); // ③ 落到 APP 事件流
+  return db.pending[u];
 }
-function avSetCache(u,d){
- try{d?localStorage.setItem(avCacheKey(u),d):localStorage.removeItem(avCacheKey(u));}catch(e){}
-}
-/* 显示一律走「程序解码后的 dataURL」：由持久化文本算出，view 生成时就带在 img src 上。
-   根因：paint() 每次重绘都会 el.innerHTML=z.innerHTML，把 onerror 改 src / append canvas
-   这类 DOM 副作用全部复原 → img 反复重试 → 破图标一闪一闪，画布也活不过一帧。 */
-let avStamp=0;
-let AVST={};                     /* u -> {stage,data,why}；只存状态，不存 DOM */
-function avState(u){return AVST[u]||{stage:'url',data:'',why:''};}
-function avSetState(u,o){AVST[u]=o;if(typeof render==='function')render();}
-/* 数据换掉后必须把旧的 fail/canvas 状态清掉，否则 avThumbHTML 永远返回"预览失败" */
-function avResetShow(u){AVST[u]={stage:'url',data:'',why:''};}
-/* 不加 ?t=：托管平台只对无 query 的 /api/avatar/xxx.png 正确转发，带参那条会 404。
-   缓存新鲜度靠 fetch 的 no-store + 服务端 ETag，刷新由 data-at 触发重绘。 */
-function avShowUrl(u){return avFileUrl(u);}
-/* 按状态算 src：文本/缓存里的合法 dataURL 优先，完全没有才退回 URL */
-function avSrc(u){
- /* 本地持久内存与缓存都来自服务端拉取；服务端明确 404 时 avPullText 已清掉，
-    所以这里不会再出现"只有 APP 有图、网页没有"的假显示 */
- const d=avTxtData(u)||avCached(u);
- return d||avShowUrl(u);
-}
-function avUrl(){
- if(!ME||!ME.user)return '';
- return avSrc(ME.user);
-}
-/* 最后一条路：不依赖 <img> 解码，直接 fetch 字节 → createImageBitmap → 画到 canvas。
-   WebView 即使拦掉 img 子资源，只要 fetch 通就一定能显示。 */
-async function avCanvasFallback(el,u){
- if(!u||!el||!el.parentNode)return false;
- const box=el.parentNode;
- try{
-  const r=await fetch(avFileUrl(u),{cache:'no-store',credentials:'same-origin'});
-  if(!r.ok||typeof r.arrayBuffer!=='function')return false;
-  const ab=await r.arrayBuffer();
-  const mime=avMime((r.headers&&r.headers.get)?r.headers.get('content-type'):'',new Uint8Array(ab));
-  if(!mime||typeof createImageBitmap!=='function'||typeof Blob==='undefined')return false;
-  const bmp=await createImageBitmap(new Blob([ab],{type:mime}));
-  const cv=document.createElement('canvas');
-  const side=Math.max(56,Math.min(256,box.clientWidth||56));
-  cv.width=side;cv.height=Math.max(56,Math.min(256,box.clientHeight||side));
-  const cx=cv.getContext&&cv.getContext('2d');
-  if(!cx)return false;
-  cx.drawImage(bmp,0,0,cv.width,cv.height);
-  if(bmp.close)bmp.close();
-  const old=box.querySelector('canvas.avcv');if(old)old.remove();
-  cv.className='avcv';box.appendChild(cv);
-  el.style.display='none';
-  const f=box.querySelector('.avfail');if(f)f.classList.remove('on');
-  return true;
- }catch(e){return false;}
-}
-/* img 加载失败：URL → 本地缓存 → 画布兜底；三条全挂才提示 */
-function avImgFail(el,u){
- if(!el||!u)return;
- const st=avState(u);
- if(st.stage==='url'){avSetState(u,{stage:'cache',data:avCached(u),why:'URL 未渲染'});return;}
- if(st.stage==='cache'){
-  avSetState(u,{stage:'canvas',data:'',why:'缓存未渲染'});
-  avCanvasFallback(el,u).then(ok=>{
-   if(ok)return;
-   avSetState(u,{stage:'fail',data:'',why:'URL/缓存/画布均未渲染'});
+
+/* ---------------- 队列 ---------------- */
+function sweep(db) {
+  const t = now();
+  Object.values(db.tickets).forEach(x => {
+    if (x.state === 'waiting' && x.expiresAt < t) { x.state = 'expired'; x.doneAt = t; }
   });
-  return;
- }
- if(st.stage!=='fail')avSetState(u,{stage:'fail',data:'',why:'URL/缓存/画布均未渲染'});
 }
-/* 头像字节 → 确定可用的 dataURL。
-   .png 只是对外寻址后缀，不是强制格式：真实内容按响应头或魔数识别
-   （webp/jpeg/png 都行），自己 base64 编码，不依赖 WebView 的 blob.type 与 FileReader。 */
-function avMime(ct,b){
- let m=String(ct||'').split(';')[0].trim().toLowerCase();
- if(/^image\/(webp|jpeg|png|gif)$/.test(m))return m;
- if(b[0]===0x52&&b[1]===0x49&&b[2]===0x46&&b[3]===0x46&&b[8]===0x57)return 'image/webp';
- if(b[0]===0x89&&b[1]===0x50&&b[2]===0x4e&&b[3]===0x47)return 'image/png';
- if(b[0]===0xff&&b[1]===0xd8)return 'image/jpeg';
- if(b[0]===0x47&&b[1]===0x49&&b[2]===0x46)return 'image/gif';
- return '';
+/* 显示号 = 按排队时间排出来的动态位次（001 消号后 002 变 001），
+   id 是票的稳定标识，只用于定位、不显示，避免号码浮动后误伤别人。 */
+function qList(db) {
+  return Object.entries(db.tickets)
+    .map(([id, x]) => ({ id, x }))
+    .filter(o => o.x.state === 'waiting' && o.x.expiresAt >= now())
+    .sort((a, b) => a.x.createdAt - b.x.createdAt || a.id.localeCompare(b.id))
+    .map((o, i) => ({ id: o.id, no: String(i + 1).padStart(3, '0'), pos: i + 1, user: o.x.user, at: o.x.createdAt }));
 }
-/* 结构体检：魔数只证明"像"，RIFF/EOI/IEND 才证明"完整"。
-   与服务端 avStruct 同口径，坏字节不再被当成图片缓存或显示。 */
-function avStructJS(b,mime){
- const n=b.length;const u32=i=>((b[i]|(b[i+1]<<8)|(b[i+2]<<16)|(b[i+3]<<24))>>>0);
- const asc=(a,z)=>{let t='';for(let i=a;i<z;i++)t+=String.fromCharCode(b[i]);return t;};
- if(n<100)return{ok:false,why:'字节过短'};
+function ticketByNo(db, no) {
+  const s = String(no || '').trim(), q = qList(db);
+  const hit = q.find(x => x.no === s.padStart(3, '0') || String(x.pos) === s);
+  return hit ? (db.tickets[hit.id] || null) : null;
+}
+
+/* ---------------- 路由 ---------------- */
+const R = {};
+
+/* ---------------- 更新清单同源代理 ----------------
+   仓库 update.txt 仍是唯一真源，但国内用户不必直连 raw / 公共 CDN：
+   服务端（境外，拉 raw 无障碍）代拉一次，前端只跟自己这个已可达的域通信。
+   3s 内存缓存只为防抖；发版改完 txt 最多 3 秒生效。 */
+const UPDATE_RAW = 'https://raw.githubusercontent.com/MakurMIKU/row-number/main/update.txt';
+let updCache = { at: 0, text: '' };
+function pullUpdateTxt() {
+  return new Promise((resolve, reject) => {
+    const rq = https.get(UPDATE_RAW, {
+      headers: { 'User-Agent': 'row-number-update/1', 'Cache-Control': 'no-cache' }
+    }, r => {
+      if (r.statusCode !== 200) { r.resume(); reject(new Error('HTTP ' + r.statusCode)); return; }
+      let t = '';
+      r.setEncoding('utf8');
+      r.on('data', c => { if (t.length < 40000) t += c; });
+      r.on('end', () => /version\s*=/i.test(t) ? resolve(t) : reject(new Error('bad manifest')));
+    });
+    rq.setTimeout(5000, () => rq.destroy(new Error('timeout')));
+    rq.on('error', reject);
+  });
+}
+function sendText(res, code, text) {
+  if (res.headersSent || res.writableEnded) return;
+  res.writeHead(code, {
+    'Content-Type': 'text/plain; charset=utf-8',
+    'Content-Length': Buffer.byteLength(text),
+    'Cache-Control': 'no-store',
+    'Access-Control-Allow-Origin': '*'
+  });
+  res.end(text);
+}
+R['GET /update'] = async (req, res) => {
+  const t = now();
+  if (!updCache.text || t - updCache.at > 3000) {
+    try { updCache = { at: t, text: await pullUpdateTxt() }; }
+    catch (e) { return sendText(res, 502, ''); }
+  }
+  return sendText(res, 200, updCache.text);
+};
+
+/* ---------------- APK 同源代理 ----------------
+   手机连 GitHub Release 的 302 签名域常被墙；服务端在境外代拉一次，
+   手机只连自己这个已可达的域。整包仅约 300KB，中转与缓存成本可忽略。
+   字节原样透传，sha256 与仓库附件一致，动态校验不受影响。 */
+let apkCache = { at: 0, url: '', buf: null, sha: '' };
+function httpsBuffer(url, redirects) {
+  return new Promise((resolve, reject) => {
+    const rq = https.get(url, {
+      headers: { 'User-Agent': 'row-number-apk/1', 'Accept': '*/*', 'Cache-Control': 'no-cache' }
+    }, r => {
+      if (r.statusCode >= 300 && r.statusCode < 400 && r.headers.location) {
+        r.resume();
+        if (redirects >= 6) return reject(new Error('too many redirects'));
+        let n;
+        try { n = new URL(r.headers.location, url).toString(); }
+        catch (e) { return reject(new Error('bad redirect')); }
+        return httpsBuffer(n, redirects + 1).then(resolve, reject);
+      }
+      if (r.statusCode !== 200) { r.resume(); return reject(new Error('HTTP ' + r.statusCode)); }
+      const cs = []; let len = 0;
+      r.on('data', c => {
+        len += c.length;
+        if (len > 16 * 1024 * 1024) { rq.destroy(new Error('apk too large')); return; }
+        cs.push(c);
+      });
+      r.on('end', () => {
+        const b = Buffer.concat(cs);
+        if (b.length < 1000) return reject(new Error('bad apk'));
+        resolve(b);
+      });
+    });
+    rq.setTimeout(8000, () => rq.destroy(new Error('timeout')));
+    rq.on('error', reject);
+  });
+}
+function apkUrlFromManifest() {
+  const t = updCache.text || '';
+  const m = t.match(/^\s*url\s*=\s*(.+?)\s*$/im);
+  return m ? m[1].replace(/\ufeff/g, '').trim() : '';
+}
+function sendApk(res, buf, sha) {
+  if (res.headersSent || res.writableEnded) return;
+  res.writeHead(200, {
+    'Content-Type': 'application/vnd.android.package-archive',
+    'Content-Length': buf.length,
+    'X-Apk-Sha256': sha,
+    'Cache-Control': 'no-store',
+    'Access-Control-Allow-Origin': '*'
+  });
+  res.end(buf);
+}
+R['GET /apk'] = async (req, res) => {
+  const t = now();
+  /* 清单必须先到：apkSha256 是本次下载的唯一权威，缓存不能按纯时间复用。
+     旧写法 60 秒无条件返回缓存，发版后会持续给出上一版整包，被动态校验判整包校验不符。 */
+  if (!updCache.text || t - updCache.at > 3000) {
+    try { updCache = { at: t, text: await pullUpdateTxt() }; }
+    catch (e) { return sendText(res, 502, ''); }
+  }
+  const u = apkUrlFromManifest();
+  if (!u) return sendText(res, 502, '');
+  const mm = updCache.text.match(/^\s*apkSha256\s*=\s*(.+?)\s*$/im);
+  const want = ((mm && mm[1]) || '').replace(/\ufeff/g, '').replace(/;/g, '').trim().toLowerCase();
+  const shaOf = b => crypto.createHash('sha256').update(b).digest('hex');
+  /* 缓存按清单 apkSha256 绑定：清单一换立刻失效，不再返回旧包 */
+  if (apkCache.buf && t - apkCache.at < 60000 && (!want || apkCache.sha === want)) {
+    return sendApk(res, apkCache.buf, apkCache.sha);
+  }
+  /* raw 主链偶发不可达：先试清单 url 两次，再切仓库镜像；每个候选都按 apkSha256 验收 */
+  const mirror = 'https://cdn.jsdelivr.net/gh/MakurMIKU/row-number@main/QH.apk';
+  let buf = null;
+  for (const src of [u, u, mirror]) {
+    try {
+      const b = await httpsBuffer(src, 0);
+      if (b && b.length && (!want || shaOf(b) === want)) { buf = b; break; }
+    } catch (e) { }
+  }
+  /* 宁可返回 502 让手机自动切下一个下载源，也绝不把不对的整包当成更新包发出去 */
+  if (!buf) return sendText(res, 502, '');
+  apkCache = { at: now(), url: u, buf: buf, sha: shaOf(buf) };
+  return sendApk(res, buf, apkCache.sha);
+};
+
+R['GET /status'] = async (req, res) => {
+  const db = await read(), a = me(db, req), q = qList(db);
+  const okUser = a && !a.disabled && lvl(a) >= LV.USER;
+  const isHead = okUser && q.length && q[0].user === a.user;
+  return send(res, 200, {
+    ok: true, ver: VER, storage: blob() ? 'netlify-blobs' : 'file',
+    open: db.open, notice: db.notice, auth: authView(a, !!okUser, db),
+    queue: q.map(t => ({ no: t.no, pos: t.pos, user: t.user,
+      prefix: (db.accounts[t.user] && db.accounts[t.user].prefix) || null,
+      at: t.at, mine: !!(okUser && t.user === a.user) })),
+    my: (() => { const t = okUser ? q.find(x => x.user === a.user) : null;
+      return t ? { no: t.no, pos: t.pos, user: t.user,
+        prefix: (db.accounts[t.user] && db.accounts[t.user].prefix) || null, at: t.at } : null; })(),
+    call: isHead ? (db.call || null) : null,                       // 全局叫号信号槽，只给当前队首
+    pending: okUser ? (db.pending[a.user] || null) : null,         // 单账号单待弹窗值（互斥）
+    feedback: (a && lvl(a) >= LV.ADMIN && db.feedback && db.feedback.by === a.user) ? (db.feedback || null) : null,
+    appSync: true   // 宣告后端支持 /app/sync，APP 壳据此切换事件流驱动
+  });
+};
+R['GET /me'] = async (req, res) => {
+  const { db, a } = await need(req, LV.USER);
+  return send(res, 200, Object.assign({ ok: true }, identity(a),
+    { pass: a.pass, key: pub(a).key, keyUsed: pub(a).keyUsed,
+      avatar: !!(db.avatars && db.avatars[a.user]),
+      avatarAt: (db.avatars && db.avatars[a.user]) || 0 }));
+};
+R['POST /login'] = async (req, res) => {
+  const b = await body(req), db = await read();
+  const a = find(db, String(b.user || b.username || '').trim());
+  if (!a || a.pass !== String(b.pass || b.password || '')) fail(401, '账号或密码错误');
+  if (a.disabled) fail(403, '账号已禁用');
+  await mutate(async d => {
+    if (!a.isRoot && d.accounts[a.user]) {
+      const x = d.accounts[a.user];
+      x.lastLoginAt = now();
+      if (x.key) {
+        x.key.used = true;
+        const k = findKey(d, x.key.code);
+        if (k && !k.used) { k.used = true; k.usedBy = x.user; k.usedAt = now(); }
+      }
+    }
+  });
+  return send(res, 200, { ok: true, auth: authView(a, true, db) }, { 'Set-Cookie': loginCookie(sign(a.user, verOf(a))) });
+};
+R['POST /logout'] = async (req, res) => {
+  const c = verify(cookie(req)[COOKIE]);
+  if (c && c.sid) await mutate(async d => { d.revoked = d.revoked || {}; d.revoked[c.sid] = c.exp; }); // 只作废旧设备，不踢其它会话
+  return send(res, 200, { ok: true, auth: identity(null) }, { 'Set-Cookie': clearCookie });
+};
+R['POST /register'] = async (req, res) => {
+  const b = await body(req);
+  const u = String(b.user || b.username || '').trim(), p = String(b.pass || b.password || ''), k = String(b.key || '').trim().toUpperCase();
+  if (!valUser(u) || !valPass(p) || !k) fail(400, '请完整填写');
+  if (u === ROOT_USER) fail(409, '账号已存在');
+  const out = await mutate(async db => {
+    if (db.accounts[u]) fail(409, '账号已存在');
+    const key = Object.values(db.keys).find(x => !x.bound && String(x.code).toUpperCase() === k);
+    if (!key || key.used) {
+      const acc = Object.values(db.accounts).find(x => x.key && x.key.code.toUpperCase() === k);
+      fail(400, acc ? '该秘钥已被 ' + acc.user + ' 使用' : '秘钥无效');
+    }
+    key.used = true; key.usedBy = u; key.usedAt = now();
+    db.accounts[u] = {
+      user: u, pass: p, level: LV.USER, name: null, createdAt: now(), lastLoginAt: now(),
+      disabled: false, ver: 1, key: { code: key.code, used: true }
+    };
+    return { tok: sign(u, 1), a: db.accounts[u] };
+  });
+  return send(res, 200, { ok: true, auth: identity(out.a, true) }, { 'Set-Cookie': loginCookie(out.tok) });
+};
+R['POST /chpass'] = async (req, res) => {
+  const { db, a } = await need(req, LV.USER), b = await body(req);
+  if (a.isRoot) fail(400, 'ROOT 密码请在服务器环境变量 ROOT_PASS 中修改并重新部署');
+  if (a.pass !== String(b.old || '')) fail(400, '旧密码错误');
+  const np = String(b.pass || b.new || '');
+  if (!valPass(np)) fail(400, '新密码至少 6 位');
+  const v = await mutate(async d => { d.accounts[a.user].pass = np; return bumpUser(d, a.user); });
+  return send(res, 200, { ok: true, auth: authView(a, true, db) }, { 'Set-Cookie': loginCookie(sign(a.user, v)) });
+};
+
+/* ---- 账号管理 ---- */
+R['GET /admin/users'] = async (req, res) => {
+  const { db, a } = await need(req, LV.ADMIN);
+  const list = Object.values(db.accounts).filter(u => a.isRoot || u.level < lvl(a) || u.user === a.user).map(pub);
+  return send(res, 200, { ok: true, list });
+};
+R['GET /admin/keys'] = async (req, res) => {
+  const { db, a } = await need(req, LV.ADMIN);
+  const list = Object.values(db.keys).sort((x, y) => y.at - x.at)
+    .filter(k => a.isRoot || k.by === a.user || !k.used)
+    .map(k => ({ id: k.id, code: k.code, used: !!k.used, bound: k.bound || null, usedBy: k.usedBy || null, by: k.by, at: k.at, canDel: a.isRoot || (!k.used && !k.bound && k.by === a.user) }));
+  return send(res, 200, { ok: true, list });
+};
+R['POST /admin/create'] = async (req, res) => {
+  await need(req, LV.ROOT);
+  const b = await body(req), u = String(b.user || '').trim(), p = String(b.pass || ''), lv = Number(b.level);
+  if (!valUser(u)) fail(400, '用户名需 3-20 位字母/数字/下划线');
+  if (!valPass(p)) fail(400, '密码至少 6 位');
+  if (![1, 2].includes(lv)) fail(400, '权限等级只能选 1 或 2');
+  if (u === ROOT_USER) fail(409, '账号已存在');
+  const out = await mutate(async db => {
+    if (db.accounts[u]) fail(409, '账号已存在');
+    const id = newId(), code = newKeyCode(db, '');
+    if (!code) fail(500, '秘钥生成失败，请重试');
+    db.keys[id] = { id, code, used: false, bound: u, by: ROOT_USER, at: now() };
+    db.accounts[u] = {
+      user: u, pass: p, level: lv, name: null, createdAt: now(), lastLoginAt: 0,
+      disabled: false, ver: 1, key: { code, used: false }
+    };
+    return db.accounts[u];
+  });
+  return send(res, 200, { ok: true, account: pub(out) });
+};
+R['POST /admin/setrole'] = async (req, res) => {
+  const { a } = await need(req, LV.ROOT), b = await body(req);
+  const u = String(b.user || ''), lv = Number(b.level !== undefined ? b.level : b.role);
+  if (u === a.user) fail(400, '不能修改自己的权限');
+  if (![1, 2].includes(lv)) fail(400, '权限只能是普通用户或管理员');
+  await mutate(async db => { const t = db.accounts[u]; if (!t) fail(404, '账号不存在'); t.level = lv; });
+  return send(res, 200, { ok: true, level: lv });
+};
+R['POST /admin/rekey'] = async (req, res) => {
+  const { a } = await need(req, LV.ADMIN), b = await body(req), u = String(b.user || '');
+  const out = await mutate(async db => {
+    const t = db.accounts[u];
+    if (!t || !canManage(a, t) || u === a.user) fail(404, '账号不存在或无权管理');
+    const old = t.key && findKey(db, t.key.code);
+    if (old) unlinkKey(db, old); // 旧秘钥直接回收，不留「__revoked__」幽灵
+    const code = newKeyCode(db, '');
+    if (!code) fail(500, '秘钥生成失败，请重试');
+    const id = newId();
+    db.keys[id] = { id, code, used: true, bound: u, usedBy: u, usedAt: now(), by: a.user, at: now() };
+    t.key = { code, used: true };
+    return code;
+  });
+  return send(res, 200, { ok: true, key: { code: out } });
+};
+R['POST /admin/toggleuser'] = async (req, res) => {
+  const { a } = await need(req, LV.ADMIN), b = await body(req), u = String(b.user || '');
+  const out = await mutate(async db => {
+    const t = db.accounts[u];
+    if (!t || !canManage(a, t) || u === a.user) fail(404, '账号不存在或无权管理');
+    t.disabled = !t.disabled;
+    if (t.disabled) bumpUser(db, u);
+    return t.disabled;
+  });
+  return send(res, 200, { ok: true, disabled: out });
+};
+R['POST /admin/setname'] = async (req, res) => {
+  const { a } = await need(req, LV.ROOT), b = await body(req), u = String(b.user || '');
+  await mutate(async db => {
+    const t = db.accounts[u];
+    if (!t || !canManage(a, t) || u === a.user) fail(404, '账号不存在或无权管理');
+    t.name = String(b.name || '').trim().slice(0, 20) || null;
+  });
+  return send(res, 200, { ok: true });
+};
+R['POST /admin/resetpass'] = async (req, res) => {
+  const { a } = await need(req, LV.ADMIN), b = await body(req);
+  const u = String(b.user || ''), p = String(b.pass || '');
+  if (!valPass(p)) fail(400, '密码至少 6 位');
+  await mutate(async db => {
+    const t = db.accounts[u];
+    if (!t || !canManage(a, t) || u === a.user) fail(404, '账号不存在或无权管理');
+    t.pass = p; bumpUser(db, u);
+  });
+  return send(res, 200, { ok: true });
+};
+R['POST /admin/deluser'] = async (req, res) => {
+  const { a } = await need(req, LV.ADMIN), b = await body(req);
+  const u = String(b.user || ''), p = String(b.pass || '');
+  await mutate(async db => {
+    const t = db.accounts[u];
+    if (!t || !canManage(a, t) || u === a.user) fail(404, '账号不存在或无权管理');
+    if (t.pass !== p) fail(400, '对方密码错误');
+    delete db.accounts[u];
+    purgeUserKeys(db, u);
+    purgeSignals(db, u); // 删账户也是离队，清掉已叫号值/反馈槽/叫号槽，不留幽灵提醒
+    Object.values(db.tickets).forEach(x => { if (x.user === u && x.state === 'waiting') { x.state = 'canceled'; x.doneAt = now(); } });
+  });
+  return send(res, 200, { ok: true });
+};
+R['POST /admin/genkey'] = async (req, res) => {
+  const { a } = await need(req, LV.ADMIN);
+  const out = await mutate(async db => {
+    const code = newKeyCode(db, '');
+    if (!code) fail(500, '秘钥生成失败，请重试');
+    const id = newId();
+    db.keys[id] = { id, code, used: false, by: a.user, at: now() };
+    return db.keys[id];
+  });
+  return send(res, 200, { ok: true, key: { id: out.id, code: out.code } });
+};
+/* 管理员及以上：输入 xxx，生成 PP-XXX-随机数，全库查重（含已启用/已绑定） */
+R['POST /admin/customkey'] = async (req, res) => {
+  const { a } = await need(req, LV.ADMIN), b = await body(req);
+  const tag = String(b.tag || '').trim().toUpperCase();
+  if (!/^[A-Z0-9_]{1,20}$/.test(tag)) fail(400, '自定义段需 1-20 位字母 / 数字 / 下划线');
+  const out = await mutate(async db => {
+    const code = newKeyCode(db, tag);
+    if (!code) fail(409, '随机数重复，请再试一次');
+    const id = newId();
+    db.keys[id] = { id, code, used: false, by: a.user, at: now() };
+    return db.keys[id];
+  });
+  return send(res, 200, { ok: true, key: { id: out.id, code: out.code } });
+};
+/* ROOT 专属：设置某用户的秘钥。账号无秘钥时从空闲秘钥里挑一枚绑定；已有则删除其秘钥并同步账号显示「（无）」 */
+R['POST /admin/setkey'] = async (req, res) => {
+  const { a } = await need(req, LV.ROOT), b = await body(req);
+  const u = String(b.user || ''), id = String(b.id || '');
+  if (u === a.user) fail(400, '不能给自己设置秘钥');
+  const out = await mutate(async db => {
+    const t = db.accounts[u];
+    if (!t || !canManage(a, t)) fail(404, '账号不存在或无权管理');
+    if (t.key) { // 已有秘钥 → 删除其秘钥使用
+      unlinkKey(db, findKey(db, t.key.code));
+      return { action: 'cleared' };
+    }
+    let k = id ? db.keys[id] : Object.values(db.keys).filter(x => !x.used && !x.bound).sort((x, y) => y.at - x.at)[0];
+    if (!k) fail(404, '没有可分配的未使用秘钥，请先生成一枚');
+    if (k.used || k.bound) fail(409, '该秘钥已被使用或绑定');
+    /* ROOT 主动分配即视为启用，不再停在「已绑定 xxx · 未启用」 */
+    k.bound = u; k.used = true; k.usedBy = u; k.usedAt = now();
+    t.key = { code: k.code, used: true };
+    return { action: 'bound', code: k.code };
+  });
+  return send(res, 200, Object.assign({ ok: true }, out));
+};
+R['POST /admin/delkey'] = async (req, res) => {
+  const { a } = await need(req, LV.ADMIN), b = await body(req), id = String(b.id || '');
+  await mutate(async db => {
+    const k = db.keys[id];
+    if (!k) fail(404, '秘钥不存在');
+    if (!a.isRoot && (k.used || k.bound || k.by !== a.user)) fail(403, '只能删除自己生成的未使用秘钥');
+    unlinkKey(db, k);
+  });
+  return send(res, 200, { ok: true });
+};
+
+/* ---- 取号 / 叫号 ---- */
+R['POST /take'] = async (req, res) => {
+  const { a } = await need(req, LV.USER);
+  const out = await mutate(async db => {
+    if (!db.open) fail(400, '当前已暂停取号');
+    sweep(db);
+    if (Object.values(db.tickets).some(t => t.user === a.user && t.state === 'waiting' && t.expiresAt >= now())) fail(409, '您已在排队中');
+    const t = now(), no = String(qList(db).length + 1).padStart(3, '0'); // 队尾位次，不再是持久 seq
+    db.tickets[newId()] = { user: a.user, state: 'waiting', createdAt: t, expiresAt: t + TICKET_MS, doneAt: 0 };
+    return no;
+  });
+  return send(res, 200, { ok: true, no: out });
+};
+R['POST /cancel'] = async (req, res) => {
+  const { a } = await need(req, LV.USER), b = await body(req), no = String(b.no || '');
+  await mutate(async db => {
+    const t = ticketByNo(db, no);
+    if (!t) fail(404, '该号不在排队中');
+    const byAdmin = t.user !== a.user && lvl(a) >= LV.ADMIN;
+    if (t.user !== a.user && !byAdmin) fail(403, '只能取消自己的号');
+    t.state = 'canceled'; t.doneAt = now();
+    /* 管理员「移除」= 移出队列，写回执；本人主动放弃只清槽，不给自己弹「你已被移出」 */
+    if (byAdmin) setPending(db, t.user, 'removed', a.user); else purgeSignals(db, t.user);
+  });
+  return send(res, 200, { ok: true });
+};
+R['POST /admin/toggle'] = async (req, res) => {
+  await need(req, LV.ADMIN);
+  const out = await mutate(async db => { db.open = !db.open; return db.open; });
+  return send(res, 200, { ok: true, open: out });
+};
+/* 叫号：写一个全局信号槽（随机值，默认空），不绑在票上。
+   队首读到非默认值 → 消费复位 → 本地响铃 + 状态栏通知，天然防重复。 */
+R['POST /admin/next'] = async (req, res) => {
+  const { a } = await need(req, LV.ADMIN);
+  const out = await mutate(async db => {
+    const q = qList(db);
+    if (!q.length) fail(404, '没有等待中的号');
+    /* 队首换人时撤掉旧队首残留的「已叫号」值；反馈槽只对当前队首有意义，指向别人就作废 */
+    if (db.call && db.call.user !== q[0].user) {
+      const p = db.pending[db.call.user];
+      if (p && p.type === 'called') delete db.pending[db.call.user];
+    }
+    if (db.feedback && db.feedback.user !== q[0].user) clearFeedback(db);
+    const tok = newId();
+    db.call = { token: tok, user: q[0].user, no: q[0].no, by: a.user, at: now() };
+    emit(db, q[0].user, 'call', { token: tok, no: q[0].no, by: a.user });
+    return q[0];
+  });
+  return send(res, 200, { ok: true, ticket: { no: out.no, pos: out.pos, user: out.user, at: out.at } });
+};
+/* 消号：排在首位的才允许。带 user 时额外校验队首未变，防误消新队首。 */
+R['POST /admin/done'] = async (req, res) => {
+  const { a } = await need(req, LV.ADMIN), b = await body(req);
+  await mutate(async db => {
+    const q = qList(db);
+    if (b.user) {
+      if (!q.length || q[0].user !== b.user) fail(409, '队首已变更，请重新叫号');
+      const t = db.tickets[q[0].id];
+      t.state = 'done'; t.doneAt = now();
+      if (db.feedback && db.feedback.user === t.user) clearFeedback(db);
+      setPending(db, t.user, 'done', a.user);
+      return;
+    }
+    const t = ticketByNo(db, b.no);
+    if (!t) fail(404, '该号不在排队中');
+    if (q.length && q[0].user !== t.user) fail(403, '只能消号当前第一位');
+    t.state = 'done'; t.doneAt = now();
+    setPending(db, t.user, 'done', a.user);
+  });
+  return send(res, 200, { ok: true });
+};
+R['POST /admin/remove'] = async (req, res) => {
+  const { a } = await need(req, LV.ADMIN), b = await body(req);
+  await mutate(async db => {
+    const t = ticketByNo(db, b.no);
+    if (!t) fail(404, '该号不在排队中');
+    t.state = 'canceled'; t.doneAt = now();
+    setPending(db, t.user, 'removed', a.user);
+  });
+  return send(res, 200, { ok: true });
+};
+R['POST /admin/reset'] = async (req, res) => {
+  const { a } = await need(req, LV.ADMIN);
+  await mutate(async db => {
+    const users = qList(db).map(t => t.user);
+    Object.values(db.tickets).forEach(t => { if (t.state === 'waiting') { t.state = 'canceled'; t.doneAt = now(); } });
+    db.call = null; clearFeedback(db); db.seq = 0;
+    users.forEach(u => setPending(db, u, 'removed', a.user)); // 清槽 → 写回执，顺序固定
+  });
+  return send(res, 200, { ok: true });
+};
+
+/* ---- 信号槽消费与回执 ---- */
+R['POST /callconsume'] = async (req, res) => {
+  const { a } = await need(req, LV.USER), b = await body(req);
+  const out = await mutate(async db => {
+    const c = db.call, q = qList(db);
+    if (!c || !c.token || c.token !== String(b.token || '')) fail(409, '叫号信号已失效');
+    if (!q.length || q[0].user !== a.user || c.user !== a.user) fail(409, '当前不是你的叫号');
+    db.call = null;                                    // 复位为默认，天然防重复
+    dropEvents(db, a.user, 'call');                     // 叫号槽已消费，撤掉给 APP 的那条事件
+    const p = setPending(db, a.user, 'called', c.by);   // 留「已叫号」值给当事人进页面弹窗
+    return { no: c.no, by: c.by, at: p.at };            // at 与 /status 同源，前端「稍后」抑制键才稳定
+  });
+  return send(res, 200, Object.assign({ ok: true }, out));
+};
+/* 回执弹窗关掉才复位；「已叫号」值不在这里清，留给「提示管理员」推进 */
+R['POST /ack'] = async (req, res) => {
+  const { a } = await need(req, LV.USER);
+  await mutate(async db => {
+    const p = db.pending[a.user];
+    if (p && (p.type === 'done' || p.type === 'removed')) delete db.pending[a.user];
+  });
+  return send(res, 200, { ok: true });
+};
+R['POST /feedback'] = async (req, res) => {
+  const { a } = await need(req, LV.USER);
+  await mutate(async db => {
+    const p = db.pending[a.user];
+    if (!p || p.type !== 'called') fail(409, '没有待反馈的叫号');
+    delete db.pending[a.user];
+    dropEvents(db, a.user, 'pending'); // 本人侧的「已叫号」弹窗值已被推进，撤掉对应事件
+    db.feedback = { user: a.user, by: p.by || ROOT_USER, at: now() };
+    emitCaller(db, p.by, { user: a.user });
+  });
+  return send(res, 200, { ok: true });
+};
+R['POST /feedbackack'] = async (req, res) => {
+  const { a } = await need(req, LV.ADMIN);
+  await mutate(async db => {
+    if (db.feedback && db.feedback.by && db.feedback.by !== a.user) fail(403, '这条反馈只由叫号人处理');
+    clearFeedback(db);
+  });
+  return send(res, 200, { ok: true });
+};
+
+/* ---- APP 壳专用适配：pull + ack 原子端点 ----
+   WebView 退后台后 setInterval 被冻结，原生前台服务改为定时打这里。
+   事件是持久化的，断网/杀进程后重连仍能拉到；处理成功后上报 id 才回收。
+   网页端在 Capacitor 下也走这一条，与原生服务天然抢先消费，不会双重响铃。 */
+R['POST /app/sync'] = async (req, res) => {
+  const { a } = await need(req, LV.USER), b = await body(req);
+  const ack = Array.isArray(b.ack) ? b.ack.map(String).slice(0, 50) : [];
+  const out = await mutate(async db => {
+    for (const id of ack) if (db.appEvents[id] && db.appEvents[id].user === a.user) delete db.appEvents[id];
+    const events = Object.values(db.appEvents)
+      .filter(e => e.user === a.user)
+      .sort((x, y) => x.at - y.at)
+      .slice(0, 20)
+      .map(e => ({ id: e.id, type: e.type, at: e.at, ...e.payload }));
+    return { events, serverTime: now() };
+  });
+  return send(res, 200, Object.assign({ ok: true }, out));
+};
+
+/* ---- APP 原生前台服务专用：极简纯文本轮询 ----
+   WebView 退后台后 JS 定时器被冻结，由原生服务定时打这里；返回 '1'/'0' 一行文本，
+   避免 DEX 里做 JSON 解析。原子消费该账号的 call 事件，复用 /callconsume 同一套语义：
+   清叫号槽 → 写「已叫号」值 → 前端回前台弹「已经轮到你喽」，与网页端天然互斥不双响。 */
+R['POST /app/poll'] = async (req, res) => {
+  const { a } = await need(req, LV.USER);
+  const hit = await mutate(async db => {
+    const es = Object.values(db.appEvents)
+      .filter(e => e.user === a.user && e.type === 'call')
+      .sort((x, y) => x.at - y.at);
+    if (!es.length) return false;
+    const e = es[0], c = db.call, q = qList(db);
+    dropEvents(db, a.user, 'call'); // 陈旧 call 事件一并回收
+    if (!c || !c.token || c.token !== (e.payload && e.payload.token)) return false; // 前端已抢先消费
+    if (!q.length || q[0].user !== a.user || c.user !== a.user) return false;
+    db.call = null;
+    setPending(db, a.user, 'called', c.by);
+    return true;
+  });
+  if (res.headersSent || res.writableEnded) return;
+  res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(hit ? '1' : '0');
+};
+
+/* ---------------- 公告板 ----------------
+   扁平节点表 + 左右两栏展示；分区可无限嵌套，同级按创建时间升序（早的在前）。
+   读对所有访客开放，写操作需 ADMIN 及以上；删除分区时递归删掉整棵子树。 */
+function bNodes(db) {
+  return Object.values(db.boards || {})
+    .filter(n => n && typeof n === 'object' && (n.kind === 'dir' || n.kind === 'txt'))
+    .sort((a, b) => (a.at || 0) - (b.at || 0) || String(a.id).localeCompare(String(b.id)))
+    .map(n => ({ id: n.id, parent: n.parent || '', kind: n.kind, name: String(n.name || ''), text: String(n.text || ''), at: n.at || 0, by: n.by || '' }));
+}
+function bSubtree(db, id) {
+  const out = new Set([String(id)]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const n of Object.values(db.boards || {})) {
+      if (n && !out.has(String(n.id)) && out.has(String(n.parent || ''))) { out.add(String(n.id)); grew = true; }
+    }
+  }
+  return out;
+}
+R['GET /board'] = async (req, res) => {
+  const db = await read(), a = me(db, req);
+  return send(res, 200, { ok: true, nodes: bNodes(db), can: !!(a && !a.disabled && lvl(a) >= LV.ADMIN) });
+};
+R['POST /board/add'] = async (req, res) => {
+  const { a } = await need(req, LV.ADMIN), b = await body(req);
+  const kind = String(b.kind || '') === 'dir' ? 'dir' : 'txt';
+  const name = String(b.name || '').trim().slice(0, 40);
+  const parent = String(b.parent || '').trim();
+  if (!name) fail(400, '请输入名称');
+  const node = await mutate(async db => {
+    if (parent) {
+      const p = (db.boards || {})[parent];
+      if (!p || p.kind !== 'dir') fail(400, '所属分区不存在');
+    }
+    if (Object.values(db.boards || {}).some(n => n && String(n.parent || '') === parent && n.name === name)) fail(400, '该分区下已有同名项目');
+    const n = { id: newId(), parent, kind, name, text: '', at: now(), by: a.user };
+    db.boards[n.id] = n;
+    return n;
+  });
+  return send(res, 200, { ok: true, node: { id: node.id, parent: node.parent, kind: node.kind, name: node.name, text: '', at: node.at, by: node.by } });
+};
+R['POST /board/del'] = async (req, res) => {
+  await need(req, LV.ADMIN);
+  const b = await body(req), id = String(b.id || '');
+  await mutate(async db => {
+    if (!(db.boards || {})[id]) fail(404, '项目不存在');
+    const ids = bSubtree(db, id);
+    for (const k of ids) delete db.boards[k];
+  });
+  return send(res, 200, { ok: true });
+};
+R['POST /board/save'] = async (req, res) => {
+  await need(req, LV.ADMIN);
+  const b = await body(req), id = String(b.id || ''), text = String(b.text == null ? '' : b.text).slice(0, 20000);
+  const at = await mutate(async db => {
+    const n = (db.boards || {})[id];
+    if (!n || n.kind !== 'txt') fail(400, '只能编辑文本项目');
+    n.text = text; n.editAt = now();
+    return n.editAt;
+  });
+  return send(res, 200, { ok: true, at });
+};
+
+
+
+/* ---------------- 用户名前缀 ----------------
+   按 Unicode 码点计数，中文/emoji 都算 1 字符；按权限等级限长。
+   仅禁控制字符与换行（会破坏渲染/日志），ROOT 不限制字符种类。 */
+function prefixLimit(level) {
+  const l = lvl({ level: level, isRoot: level >= LV.ROOT });
+  return l >= LV.ROOT ? 64 : (l >= LV.ADMIN ? 8 : (l >= LV.USER ? 5 : 0));
+}
+/** 查重键：NFC 归一化、去首尾空白、不区分大小写；中文不会因输入法差异判成不同 */
+function prefixKey(x) {
+  try { return String(x == null ? '' : x).normalize('NFC').trim().toLowerCase(); }
+  catch (e) { return String(x == null ? '' : x).trim().toLowerCase(); }
+}
+/** 全库唯一：accounts[*].prefix 与 rootPrefix 一起算，exceptUser 排除自己（改同名前缀不算冲突） */
+function prefixTaken(db, key, exceptUser) {
+  if (!key) return false;
+  for (const u of Object.keys(db.accounts || {})) {
+    if (u !== exceptUser && prefixKey((db.accounts[u] || {}).prefix) === key) return true;
+  }
+  if (exceptUser !== ROOT_USER && prefixKey(db.rootPrefix) === key) return true;
+  return false;
+}
+function assertPrefixFree(db, x, exceptUser) {
+  if (prefixTaken(db, prefixKey(x), exceptUser)) fail(409, '该前缀已被使用');
+}
+function checkPrefix(x, level) {
+  const lim = prefixLimit(level);
+  if (!lim) fail(403, '当前权限不可设置前缀');
+  const str = String(x == null ? '' : x);
+  if (/[\u0000-\u001f\u007f-\u009f\r\n]/.test(str)) fail(400, '前缀不可含换行或控制字符');
+  const n = Array.from(str).length;
+  if (n < 1 || n > lim) fail(400, '前缀需 1-' + lim + ' 字符（当前 ' + n + '）');
+  return str;
+}
+R['POST /prefix'] = async (req, res) => {
+  const { a } = await need(req, LV.USER), b = await body(req);
+  const x = checkPrefix(b.prefix, lvl(a));
+  if (a.isRoot && a.user === ROOT_USER) {
+    /* ROOT 是内存常量账号，不走 db.accounts，前缀存 db.rootPrefix 并随 identity 下发 */
+    await mutate(async db => { assertPrefixFree(db, x, ROOT_USER); db.rootPrefix = x; });
+    return send(res, 200, { ok: true, prefix: x });
+  }
+  await mutate(async db => {
+    const t = db.accounts[a.user];
+    if (!t) fail(404, '账号不存在');
+    assertPrefixFree(db, x, a.user);
+    t.prefix = x;
+  });
+  return send(res, 200, { ok: true, prefix: x });
+};
+R['POST /prefix/del'] = async (req, res) => {
+  const { a } = await need(req, LV.USER);
+  if (a.isRoot) await mutate(async db => { delete db.rootPrefix; });
+  else await mutate(async db => { const t = db.accounts[a.user]; if (t) delete t.prefix; });
+  return send(res, 200, { ok: true });
+};
+/* 管理员给下属加/改前缀：沿用 canManage（不能动同级、ROOT 或自己） */
+R['POST /admin/prefix'] = async (req, res) => {
+  const { a } = await need(req, LV.ADMIN), b = await body(req);
+  const u = String(b.user || ''), x = checkPrefix(b.prefix, lvl(a));
+  await mutate(async db => {
+    const t = db.accounts[u];
+    if (!t || !canManage(a, t) || u === a.user) fail(404, '账号不存在或无权管理');
+    /* 非 ROOT 管理员按目标等级二次限额；ROOT 可给下属设置任意字符前缀 */
+    if (!a.isRoot && Array.from(x).length > prefixLimit(lvl(t))) fail(400, '超出该账号权限允许的前缀长度');
+    assertPrefixFree(db, x, u);
+    t.prefix = x;
+  });
+  return send(res, 200, { ok: true, prefix: x });
+};
+R['POST /admin/prefix/del'] = async (req, res) => {
+  const { a } = await need(req, LV.ADMIN), b = await body(req);
+  const u = String(b.user || '');
+  await mutate(async db => {
+    const t = db.accounts[u];
+    if (!t || !canManage(a, t) || u === a.user) fail(404, '账号不存在或无权管理');
+    delete t.prefix;
+  });
+  return send(res, 200, { ok: true });
+};
+
+/* ---------------- 头像 ----------------
+   对外按「用户名.png」寻址，后来的上传无条件覆盖同名文件；压缩在端上完成，
+   服务端只做魔数与 64KB 复核，绝不把原始大图读进内存。图片字节走独立 key，
+   主库只存 avatars[user]=时间戳（仅作兼容标记，显示不再依赖它）。 */
+const AV_MAX = 64 * 1024;
+const AV_DIR = path.join(__dirname, '..', '.data', 'av');
+const avHash = u => crypto.createHash('sha1').update(String(u || '')).digest('hex').slice(0, 20);
+const avKey = u => 'av/' + avHash(u);
+/* 文本镜像：图片文件夹下真有一份「用户名.txt」，内容是 base64 文本；
+   blob 模式下用同名 key，语义一致。列文件、拉取、APP 持久化都走它。 */
+const avTextName = u => String(u || '') + '.txt';
+const avTextKey = u => 'av/' + avHash(u) + '.txt';
+const avTextFile = u => path.join(AV_DIR, avHash(u) + '.txt');
+function avSafeName(u){
+  u=String(u||'');
+  return !!u && u.length<=64 && !/[\/\ -]/.test(u);
+}
+async function avWriteText(u, b64){
+  const st=blob();
+  if(st){await st.set(avTextKey(u),b64);return;}
+  fs.mkdirSync(AV_DIR,{recursive:true});
+  fs.writeFileSync(avTextFile(u),b64);
+}
+async function avReadText(u){
+  const st=blob();
+  if(st){try{return await st.get(avTextKey(u));}catch(e){return null;}}
+  try{return fs.readFileSync(avTextFile(u),'utf8');}catch(e){return null;}
+}
+async function avRemoveText(u){
+  const st=blob();
+  if(st){try{await st.delete(avTextKey(u));}catch(e){}return;}
+  try{fs.unlinkSync(avTextFile(u));}catch(e){}
+}
+/* 列出图片文件夹下的所有 txt 文件（名字还原成 用户名.txt） */
+async function avListFiles(){
+  const out=[];
+  const st=blob();
+  if(st){
+   let r;try{r=await st.list({prefix:'av/'});}catch(e){return out;}
+   const blobs=r&&r.blobs?r.blobs:[];
+   for(const it of blobs){
+    const k=String(it&&it.key||'');
+    if(!/\.txt$/.test(k))continue;
+    const t=await avReadHashText(k);
+    if(t)out.push(t);
+   }
+   return out;
+  }
+  try{
+   for(const f of fs.readdirSync(AV_DIR)){
+    if(!/\.txt$/.test(f))continue;
+    const t=fs.readFileSync(path.join(AV_DIR,f),'utf8');
+    const m=/^mkqav1\|([^|]*)\|([^|]*)\|/.exec(t);
+    if(m)out.push({user:m[1],name:avTextName(m[1]),type:m[2],size:Math.max(0,t.length-('mkqav1|'+m[1]+'|'+m[2]+'|').length),text:t});
+   }
+  }catch(e){}
+  return out;
+}
+/* blob 模式：从 key 反查不出用户名，所以文本自身带头部 mkqav1|user|type|base64 */
+async function avReadHashText(k){
+  const st=blob();if(!st)return null;
+  try{
+   const t=await st.get(k);
+   if(!t)return null;
+   const m=/^mkqav1\|([^|]*)\|([^|]*)\|/.exec(t);
+   if(!m)return null;
+   return {user:m[1],name:avTextName(m[1]),type:m[2],size:Math.max(0,t.length-('mkqav1|'+m[1]+'|'+m[2]+'|').length),text:t};
+  }catch(e){return null;}
+}
+function avPackText(u,mime,buf){
+  return 'mkqav1|'+u+'|'+mime+'|'+buf.toString('base64');
+}
+function avUnpackText(t){
+  const m=/^mkqav1\|([^|]*)\|([^|]*)\|([A-Za-z0-9+/=]+)$/.exec(String(t||''));
+  if(!m)return null;
+  return {user:m[1],mime:m[2],b64:m[3]};
+}
+const avFile = u => path.join(AV_DIR, avHash(u) + '.json');
+async function avRead(u) {
+  const st = blob();
+  let t = null;
+  if (st) { try { t = await st.get(avKey(u)); } catch (e) { return null; } }
+  else { try { t = fs.readFileSync(avFile(u), 'utf8'); } catch (e) { return null; } }
+  if (!t) return null;
+  try {
+    const o = JSON.parse(t);
+    return { mime: o.mime, at: o.at || 0, buf: Buffer.from(o.b, 'base64') };
+  } catch (e) { return null; }
+}
+async function avWrite(u, buf, mime) {
+  const rec = JSON.stringify({ mime, at: now(), b: buf.toString('base64') });
+  const st = blob();
+  if (st) { await st.set(avKey(u), rec); return; }
+  fs.mkdirSync(AV_DIR, { recursive: true });
+  fs.writeFileSync(avFile(u), rec);
+}
+async function avRemove(u) {
+  const st = blob();
+  if (st) { try { await st.delete(avKey(u)); } catch (e) { } return; }
+  try { fs.unlinkSync(avFile(u)); } catch (e) { }
+}
+/* 真实结构校验：魔数只能证明"像"，结构字段才能证明"完整"。
+   截断/补尾/长度错这三种坏字节，原来的魔数检查全部放行，WebView 解码必失败。 */
+function avStruct(buf, mime){
+ const n=buf.length;
+ if(n<100)return {ok:false,why:'字节过短'};
  if(mime==='image/webp'){
-  if(!(asc(0,4)==='RIFF'&&asc(8,12)==='WEBP'))return{ok:false,why:'WEBP 头无效'};
+  if(!(buf[0]===0x52&&buf[1]===0x49&&buf[2]===0x46&&buf[3]===0x46
+      &&buf[8]===0x57&&buf[9]===0x45&&buf[10]===0x42&&buf[11]===0x50))return{ok:false,why:'WEBP 头无效'};
   if(n<20)return{ok:false,why:'WEBP 头不完整'};
-  const sz=u32(4);
-  if(sz!==n-8)return{ok:false,why:'RIFF 长度不符（声明'+sz+'，实际'+(n-8)+'）'};
-  const ch=asc(12,16);
+  const sz=buf.readUInt32LE(4);
+  if(sz!==n-8)return{ok:false,why:'RIFF 长度不符（声明 '+sz+'，实际 '+(n-8)+'）'};
+  const ch=buf.toString('ascii',12,16);
   if(ch!=='VP8 '&&ch!=='VP8L'&&ch!=='VP8X')return{ok:false,why:'无有效编码块'};
-  if(20+u32(16)>n)return{ok:false,why:'编码块数据不完整'};
+  if(20+buf.readUInt32LE(16)>n)return{ok:false,why:'编码块数据不完整'};
   return{ok:true,why:'webp '+ch.trim()};
  }
  if(mime==='image/jpeg'){
-  if(b[0]!==0xff||b[1]!==0xd8)return{ok:false,why:'JPEG 头无效'};
-  let e=false;for(let i=n-2;i>=Math.max(0,n-16);i--)if(b[i]===0xff&&b[i+1]===0xd9){e=true;break;}
-  return e?{ok:true,why:'jpeg'}:{ok:false,why:'JPEG 缺结束标记（尾部被截断）'};
+  if(buf[0]!==0xff||buf[1]!==0xd8)return{ok:false,why:'JPEG 头无效'};
+  let e=-1;for(let i=n-2;i>=Math.max(0,n-16);i--)if(buf[i]===0xff&&buf[i+1]===0xd9){e=i;break;}
+  if(e<0)return{ok:false,why:'JPEG 缺结束标记（尾部被截断）'};
+  return{ok:true,why:'jpeg'};
  }
  if(mime==='image/png'){
-  if(!(b[0]===0x89&&b[1]===0x50&&b[2]===0x4e&&b[3]===0x47))return{ok:false,why:'PNG 头无效'};
-  return asc(n-8,n-4)==='IEND'?{ok:true,why:'png'}:{ok:false,why:'PNG 缺 IEND（尾部被截断）'};
+  if(!(buf[0]===0x89&&buf[1]===0x50&&buf[2]===0x4e&&buf[3]===0x47))return{ok:false,why:'PNG 头无效'};
+  if(buf.toString('ascii',n-8,n-4)!=='IEND')return{ok:false,why:'PNG 缺 IEND（尾部被截断）'};
+  return{ok:true,why:'png'};
  }
  return{ok:false,why:'未知格式'};
 }
-async function avFromResponse(r){
- if(!r.ok)return null;
- const ct=(r.headers&&r.headers.get)?(r.headers.get('content-type')||''):'';
- const ab=await r.arrayBuffer();
- const b=new Uint8Array(ab||0);
- if(!b.length)return null;
- const mime=avMime(ct,b);
- if(!mime)return null;
- let t='';const CH=0x8000;
- for(let i=0;i<b.length;i+=CH)t+=String.fromCharCode.apply(null,b.subarray(i,i+CH));
- return {mime,type:mime.split('/')[1],size:b.length,raw:b,
-   chk:avStructJS(b,mime),data:'data:'+mime+';base64,'+btoa(t)};
+function avParse(d) {
+  const m = /^data:image\/(webp|jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(String(d || ''));
+  if (!m || m[2].length > 120000) return null;
+  const buf = Buffer.from(m[2], 'base64');
+  if (buf.length < 100 || buf.length > AV_MAX) return null;
+  const mime = 'image/' + m[1];
+  const v = avStruct(buf, mime);
+  if (!v.ok) return null;          /* 结构不合法：绝不入库 */
+  return { buf, mime, check: v.why };
 }
-/* ===== 文本镜像：用户名.txt → 自身持久内存 → 程序解码显示 =====
-   文本格式 mkqav1|user|mime|base64；结构校验通过才允许进入显示链。 */
-function avTxtKey(u){return 'mkq_avtxt_'+String(u||'');}
-function avTxtRaw(u){try{return localStorage.getItem(avTxtKey(u))||'';}catch(e){return '';}}
-function avTxtSet(u,t){try{if(t)localStorage.setItem(avTxtKey(u),t);else localStorage.removeItem(avTxtKey(u));}catch(e){}}
-function avTxtClear(u){avTxtSet(u,'');}
-function avUnpack(t){
- const m=/^mkqav1\|([^|]*)\|([^|]*)\|([A-Za-z0-9+/=]+)$/.exec(String(t||''));
- if(!m)return null;
- const mime=m[2];
- if(!/^image\/(webp|jpeg|png)$/.test(mime))return null;
- let bin;try{bin=atob(m[3]);}catch(e){return null;}
- const b=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);
- const chk=avStructJS(b,mime);
- if(!chk.ok)return {invalid:true,why:chk.why,size:b.length,mime};
- return {user:m[1],mime,data:'data:'+mime+';base64,'+m[3],size:b.length,why:chk.why};
-}
-/* 程序解码：只返回本地持久内存里已验证合法的 dataURL */
-function avTxtData(u){
- const t=avTxtRaw(u);if(!t)return '';
- const x=avUnpack(t);
- return x&&!x.invalid?x.data:'';
-}
-function avTxtInfo(u){
- const x=avUnpack(avTxtRaw(u));return x||null;
-}
-/* 每次进入 APP 请求一次头像；拿到就写缓存并刷新，404/失败就清缓存回落首字母 */
-let avBooting=false;
-async function avatarBoot(){
- if(!ME||!ME.user||avBooting)return;
- const u=ME.user;avBooting=true;
- try{
-  /* 主链：账户验证后拉「用户名.txt」，写进自身持久内存，之后显示不再依赖网络子资源 */
-  const t=await avPullText(u);
-  if(t){avTxtSet(u,t);avStamp=Date.now();if(typeof render==='function')render();}
-  else if(t===null){avTxtClear(u);avSetCache(u,'');avResetShow(u);}
-  /* 兼容兜底：老资源仍可按 .png 拿一份缓存，不作为显示源 */
-  try{
-   const r=await fetch(avFileUrl(u),{cache:'no-store',credentials:'same-origin'});
-   const x=await avFromResponse(r);
-   if(x&&x.chk.ok)avSetCache(u,x.data);else avSetCache(u,'');
-  }catch(e){}
- }catch(e){/* 断网时保留持久内存里的文本，头像照常显示 */}
- finally{avBooting=false;}
-}
-/* 拉取单个文本文件；失败返回 ''，绝不编造 */
-async function avPullText(u){
- try{
-  const r=await fetch(API+'/avatar/text?u='+encodeURIComponent(u),{cache:'no-store',credentials:'same-origin'});
-  /* 404 / 接口不存在：服务端明确没有这份文件，本地残留必须清掉，
-     否则 APP 会拿旧 localStorage 冒充头像，看起来"能显示"却和网页/服务端不一致 */
-  if(r.status===404||r.status===501||r.status===410)return null;
-  if(!r.ok)return '';
-  const t=await r.text();
-  const x=avUnpack(t);
-  return x&&!x.invalid?t:null;   /* 文本不合法也按"服务端无有效文件"处理 */
- }catch(e){return '';}
-}
-/* 网页版：账户就绪后同样拉一份服务端文本，保证与 APP 同账户看到同一张图 */
-function avWebBoot(){if(ME&&ME.user&&typeof avatarBoot==='function')avatarBoot();}
-async function avUpload(d){
- if(!d)return;
- try{const j=await call('/avatar',{img:d});
-  if(ME){ME.avatarAt=j.at||Date.now();saveMe();}
-  if(ME){avSetCache(ME.user,'');avResetShow(ME.user);
-   const t=await avPullText(ME.user);if(t)avTxtSet(ME.user,t);else if(t===null)avTxtClear(ME.user);await avatarBoot();}
-  /* 关键：卡片在 data-dyn 动态区，render() 根本不碰它，必须显式重拉 */
-  const x=ME?await avRefreshOne(ME.user,true):null;
-  toast(x?(x.invalid?'仍损坏：'+x.why:'头像已生效（'+esc(x.type||'webp')+'）'):
-   (j.valid?'头像已保存（'+Math.round((j.size||0)/1024)+'KB），未读取到新文件':'头像未被接受'),
-   x&&!x.invalid?'s':'w');
- }catch(e){toast(e.message||'上传失败','e');}
-}
-async function avDel(){
- try{await call('/avatar/del',{});
-  if(ME){ME.avatarAt=0;avSetCache(ME.user,'');avTxtClear(ME.user);avResetShow(ME.user);saveMe();}
-  toast('头像已清除');if(tab==='admin')await loadAvatarAdmin();else render();}
- catch(e){toast(e.message,'e');}
-}
-/* 我的页「刷新头像」：强制丢缓存重拉一次 */
-async function avForceRefresh(){
- if(!ME||!ME.user){toast('请先登录','w');return;}
- avSetCache(ME.user,'');
- if(avBooting)await new Promise(r=>setTimeout(r,700));
- await avatarBoot();
- const hit=avCached(ME.user);
- if(hit){toast('头像已刷新','s');}
- else{
-  let why='当前无头像';
-  try{const t=await avPullText(ME.user);if(t){avTxtSet(ME.user,t);avResetShow(ME.user);
-  toast('已拉取文本文件','s');if(tab==='admin')await loadAvatarAdmin();else render();return;}
-  else if(t===null){avTxtClear(ME.user);avSetCache(ME.user,'');}}catch(e){}
-  try{const j=await call('/avatar/check?u='+encodeURIComponent(ME.user));
-   if(j.exists&&!j.valid)why='头像数据损坏：'+j.why+'，请重新上传';
-   else if(j.exists)why='服务端图片合法，但本机未能渲染';
-  }catch(e){}
-  toast(why,'w');
- }
- render();
-}
-/* ===== 头像管理：与「我的」页共用同一份文本主链 =====
-   之前栏目走 /avatar/<u>.png 读 av/<hash>.json，而我的页走 用户名.txt，
-   两份数据不同步 → 我的页正常、卡片却永远"数据损坏"。 */
-let AVADMIN={ready:false,busy:false,list:[],at:0};
-function avIngest(u,t,meta){
- const x=avUnpack(t||'');
- const mt=String((x&&x.mime)||((meta&&meta.type)?'image/'+meta.type:'image/webp')).split('/')[1]||'webp';
- if(x&&!x.invalid){
-  avTxtSet(u,t);avSetCache(u,x.data);avResetShow(u);
-  return {user:u,type:mt,data:x.data,size:x.size,valid:true,why:x.why};
- }
- avTxtClear(u);avSetCache(u,'');avResetShow(u);
- return {user:u,invalid:true,why:(x&&x.why)||(meta&&meta.why)||'文本格式无效',
-   size:(x&&x.size)||(meta&&meta.size)||0,type:mt,data:''};
-}
-async function avFetchOne(u){
- /* 单项刷新也走「用户名.txt」；服务端明确无文件才回落旧的 .png 字节链 */
- const t=await avPullText(u);
- if(t)return avIngest(u,t);
- if(t===null){avTxtClear(u);avSetCache(u,'');avResetShow(u);}
- else{const lt=avTxtRaw(u);if(lt){const x=avUnpack(lt);if(x&&!x.invalid)return avIngest(u,lt);}return null;}
- try{
-  const r=await fetch(avFileUrl(u),{cache:'no-store',credentials:'same-origin'});
-  if(!r.ok){
-   let j={};try{j=await r.json();}catch(e){}
-   if(r.status===410)return {user:u,invalid:true,why:j.why||'结构校验未通过',
-     size:j.size||0,type:(String(j.mime||'').split('/')[1]||'webp').split(';')[0],data:''};
-   return null;
-  }
-  const x=await avFromResponse(r);
-  if(!x)return null;
-  if(!x.chk.ok)return {user:u,invalid:true,why:x.chk.why,size:x.size,type:x.type,data:''};
-  avSetCache(u,x.data);          /* 卡片与「我的」共用同一份离线兜底 */
-  return {user:u,type:x.type,data:x.data,size:x.size,valid:true,why:x.chk.why};
- }catch(e){return null;}
-}
-async function loadAvatarAdmin(){
- if(AVADMIN.busy||!ME||ME.level<2)return;
- AVADMIN.busy=true;
- try{
-  const j=await call('/avatar/files');           /* 与「拉取文件」同一个真源 */
-  const out=[];
-  for(const f of (j.list||[])){
-   const u=String(f.user||String(f.name||'').replace(/\.txt$/i,''));
-   if(!u)continue;
-   out.push(avIngest(u,f.text,f));
-  }
-  AVADMIN.list=out;AVADMIN.at=Date.now();
-  avStamp=AVADMIN.at;
- }catch(e){/* 保留上一帧 */}
- finally{AVADMIN.ready=true;AVADMIN.busy=false;if(tab==='admin')loadAdmin();}
-}
-/* 缩略图完全由状态生成：paint() 重绘不会把 img/canvas 打回原形 */
-function avThumbHTML(u){
- const st=avState(u);
- if(st.stage==='fail')return `<span class="avfail on">预览失败</span><span class="avdiag bad">${esc(st.why||'未渲染')}</span>`;
- if(st.stage==='canvas')return `<canvas data-avcv="${esc(u)}" width="256" height="256"></canvas><span class="avfail">画布解码中</span>`;
- const src=st.stage==='cache'&&st.data?st.data:avSrc(u);
- return `<img src="${src}" data-avu="${esc(u)}" data-avlong="${esc(u)}" alt="" onerror="avImgFail(this,this.dataset.avu)"><span class="avfail">预览失败</span>`;
-}
-/* 每次 paint 之后重画状态为 canvas 的卡片（画布是程序解码，不依赖 <img> 子资源） */
-function avDrawCanvases(){
- document.querySelectorAll('canvas[data-avcv]').forEach(cv=>{
-  const u=cv.dataset.avcv;if(!u||cv.dataset.done==='1')return;
-  cv.dataset.done='1';
-  avCanvasFallback({parentNode:cv.parentNode,style:{},dataset:{}},u).then(ok=>{
-   if(!ok)avSetState(u,{stage:'fail',data:'',why:'画布解码失败'});
+R['POST /avatar'] = async (req, res) => {
+  const { a } = await need(req, LV.USER);
+  const b = await body(req);
+  const x = avParse(b.img);
+  if (!x) fail(400, '头像格式或大小不符（需压缩后 ≤64KB）');
+  const at = now();
+  await avWrite(a.user, x.buf, x.mime);
+  if(avSafeName(a.user)){try{await avWriteText(a.user,avPackText(a.user,x.mime,x.buf));}catch(e){}}
+  await mutate(async db => { db.avatars = db.avatars || {}; db.avatars[a.user] = at; });
+  return send(res, 200, { ok: true, size: x.buf.length, at, valid: true, check: x.check });
+};
+R['POST /avatar/del'] = async (req, res) => {
+  const { a } = await need(req, LV.USER);
+  await avRemove(a.user);
+  try{await avRemoveText(a.user);}catch(e){}
+  await mutate(async db => { if (db.avatars) delete db.avatars[a.user]; });
+  return send(res, 200, { ok: true });
+};
+/** 直接回头像字节；文件不存在就是 404，前端自动回落到首字母占位。
+    不查主库标记：后来的上传已覆盖同名文件，读到的永远是最新一张。 */
+async function avServe(req, res, u) {
+  if (!u) fail(400, '缺少用户名');
+  const r = await avRead(u);
+  if (!r || !r.buf.length) return send(res, 404, { err: '无头像' });
+  const chk = avStruct(r.buf, r.mime);
+  if (!chk.ok) return send(res, 410, { ok: false, err: '头像数据损坏：' + chk.why, why: chk.why, size: r.buf.length, mime: r.mime });
+  const etag = '"' + crypto.createHash('sha1').update(r.buf).digest('hex').slice(0, 16) + '"';
+  if (String(req.headers['if-none-match'] || '') === etag) { res.writeHead(304); res.end(); return; }
+  res.writeHead(200, {
+    'Content-Type': r.mime, 'Content-Length': r.buf.length,
+    'Cache-Control': 'public, max-age=60', 'ETag': etag,
+    'Access-Control-Allow-Origin': '*'
   });
- });
+  res.end(r.buf);
 }
-function avAdminHTML(){
- let g='';
- if(!AVADMIN.ready)g='<div class="empty">加载中…</div>';
- else if(!AVADMIN.list.length)g='<div class="empty">暂无头像</div>';
- else g=AVADMIN.list.map(x=>`<div class="bitem avcard${x.invalid?' avbad':''}">
-  <div class="bname" data-at="${Number(AVADMIN.at||0)}">${esc(x.user)}（${esc(x.type)}）</div>
-  <div class="avthumb">${x.invalid?'<span class="avfail on">数据损坏</span>':avThumbHTML(x.user)}</div>
-  <div class="bmeta">${(x.size/1024).toFixed(1)}KB</div>
-  <div class="avdiag ${x.invalid?'bad':'ok'}">${x.invalid?'损坏：'+esc(x.why):'✓ 合法 '+esc(x.why||'')}</div>
-  ${x.invalid&&ME&&x.user===ME.user?`<button class="avreup" data-now data-avup="${esc(x.user)}">重新上传</button>`:''}
-  <button class="bdel" data-now data-avdel="${esc(x.user)}" aria-label="删除">删除</button>
-  <button class="avrefr" data-now data-avrefr="${esc(x.user)}" aria-label="刷新">刷新</button>
- </div>`).join('');
- return `<div class="card"><h2>${ic('user')} 头像管理 <span class="n">${AVADMIN.list.length} 项</span>
-  <button class="avpull" data-now id="avPullBtn" aria-label="拉取文件">拉取文件</button></h2><div class="bgrid" id="avGrid">${g}</div></div>`;
-}
-/* 拉取图片文件夹下的所有文件：逐个收进自身持久内存，之后显示全靠程序解码 */
-async function avPullAll(){
- if(!ME||ME.level<2){toast('需要管理员权限','w');return;}
- const b=document.getElementById('avPullBtn');if(b)b.disabled=true;
+/* 拉取文件：列出图片文件夹下所有 .txt（含用户名/类型/大小/合法性） */
+R['GET /avatar/files'] = async (req, res) => {
+  await need(req, LV.ADMIN);
+  const all = await avListFiles();
+  const list = [];
+  for (const f of all) {
+    const p = avUnpackText(f.text);
+    let valid = false, why = '文本格式无效';
+    if (p) {
+      const buf = Buffer.from(p.b64, 'base64');
+      const c = avStruct(buf, p.mime);
+      valid = c.ok; why = c.why;
+      list.push({ user: f.user, name: f.name, type: (p.mime.split('/')[1] || 'webp'),
+                  size: buf.length, valid, why, text: f.text });
+    } else list.push({ user: f.user, name: f.name, type: f.type, size: f.size, valid, why, text: f.text });
+  }
+  return send(res, 200, { ok: true, count: list.length, list });
+};
+/* 单个文本文件：APP 验证账户后按「用户名.txt」拉取，写进自身持久内存 */
+R['GET /avatar/text'] = async (req, res) => {
+  const m = /[?&]u=([^&]*)/.exec(String(req.url || ''));
+  let u = ''; try { u = decodeURIComponent((m && m[1]) || '').slice(0, 64); } catch (e) { }
+  if (!avSafeName(u)) fail(400, '用户名不合法');
+  await need(req, LV.USER);
+  let t = await avReadText(u);
+  if (!t) {  /* 兼容旧数据：从图片字节即时生成文本镜像 */
+    const r = await avRead(u);
+    if (r && r.buf.length && avStruct(r.buf, r.mime).ok) {
+      t = avPackText(u, r.mime, r.buf);
+      try { await avWriteText(u, t); } catch (e) { }
+    }
+  }
+  if (!t) return send(res, 404, { err: '无头像文本文件' });
+  res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8',
+    'Content-Length': Buffer.byteLength(t), 'Cache-Control': 'no-store',
+    'Access-Control-Allow-Origin': '*' });
+  res.end(t);
+};
+/* 头像体检：不返回图片字节，只报结构是否合法与原因（给管理栏目定位用） */
+R['GET /avatar/check'] = async (req, res) => {
+  const m = /[?&]u=([^&]*)/.exec(String(req.url || ''));
+  let u = ''; try { u = decodeURIComponent((m && m[1]) || '').slice(0, 64); } catch (e) { }
+  const r = await avRead(u);
+  if (!r || !r.buf.length) return send(res, 200, { ok: true, exists: false, valid: false, why: '无头像' });
+  const c = avStruct(r.buf, r.mime);
+  return send(res, 200, { ok: true, exists: true, valid: c.ok, why: c.why, size: r.buf.length, mime: r.mime, at: r.at });
+};
+/* 旧查询式入口保留兼容（APP 老版资源仍可显示） */
+R['GET /avatar'] = async (req, res) => {
+  const m = /[?&]u=([^&]*)/.exec(String(req.url || ''));
+  let u = '';
+  try { u = decodeURIComponent((m && m[1]) || '').slice(0, 64); } catch (e) { }
+  return avServe(req, res, u);
+};
+/* 用户名.png：对外直观寻址，内部按哈希存一份（中文/特殊字符用户名不会踩路径问题） */
+R['GET /avatar/:file'] = async (req, res, p) => {
+  let n = '';
+  try { n = decodeURIComponent(String(p.file || '')).replace(/\.png$/i, ''); } catch (e) { }
+  if (!n || n.length > 64 || /[\/\\\x00-\x1f]/.test(n)) fail(400, '用户名不合法');
+  return avServe(req, res, n);
+};
+
+
+/* 存量损坏头像自愈：部署后首个请求清掉结构不合法的旧字节 + 同名 txt + db 标记。
+   之前几版只卡新写入，2.21.48 时代的脏数据一直躺在库里，卡片永远"数据损坏"。 */
+let avSwept=false;
+async function avSweep(){
+ if(avSwept)return;avSwept=true;
+ const bad=[];
  try{
-  const j=await call('/avatar/files');
-  const list=j.list||[];
-  let ok=0,bad=0;
-  for(const f of list){
-   const u=String(f.user||String(f.name||'').replace(/\.txt$/i,''));
-   if(!u){bad++;continue;}
-   const x=avIngest(u,f.text,f);
-   if(!x.invalid)ok++;else bad++;
+  const st=blob();
+  if(st){
+   let r;try{r=await st.list({prefix:'av/'});}catch(e){return;}
+   for(const it of ((r&&r.blobs)||[])){
+    const k=String(it&&it.key||'');
+    if(!k||/\.txt$/.test(k))continue;
+    let raw;try{raw=await st.get(k);}catch(e){continue;}
+    let o=null;try{o=JSON.parse(raw);}catch(e){}
+    const buf=o&&o.b?Buffer.from(o.b,'base64'):null;
+    if(buf&&buf.length&&avStruct(buf,o.mime||'image/webp').ok)continue;
+    try{await st.delete(k);}catch(e){}
+    try{await st.delete(k+'.txt');}catch(e){}
+    bad.push(k);
+   }
+  }else{
+   let fs2;try{fs2=require('fs').readdirSync(AV_DIR);}catch(e){return;}
+   for(const f of fs2){
+    if(!/\.json$/.test(f))continue;
+    let o=null;try{o=JSON.parse(require('fs').readFileSync(path.join(AV_DIR,f),'utf8'));}catch(e){}
+    const buf=o&&o.b?Buffer.from(o.b,'base64'):null;
+    if(buf&&buf.length&&avStruct(buf,o.mime||'image/webp').ok)continue;
+    try{require('fs').unlinkSync(path.join(AV_DIR,f));}catch(e){}
+    try{require('fs').unlinkSync(path.join(AV_DIR,f.replace(/\.json$/,'.txt')));}catch(e){}
+    bad.push('av/'+f.replace(/\.json$/,''));
+   }
   }
-  AVADMIN.at=Date.now();
-  await loadAvatarAdmin();
-  toast('已拉取 '+ok+' 个文件'+(bad?'，'+bad+' 个失败':''),bad?'w':'s');
-  render();
- }catch(e){toast(e.message,'e');}
- finally{const b2=document.getElementById('avPullBtn');if(b2)b2.disabled=false;}
-}
-/* 长按图片 → 大图预览 */
-function avBigDlg(u){
- const d=avTxtData(u)||avCached(u);
- const src=d||avShowUrl(u);
- const info=avTxtInfo(u);
- const type=info?info.mime.split('/')[1]:(AVADMIN.list.find(x=>x.user===u)||{}).type||'';
- modal(`<h3>${ic('user')} 大图预览</h3>
-  <div class="avbig"><img src="${src}" alt="" onerror="this.style.display='none'"></div>
-  <div class="muted" style="margin:8px 0 2px">${esc(u)}${type?'（'+esc(type)+'）':''}${info?' · '+Math.round(info.size/1024*10)/10+'KB · 已缓存':' · 未缓存'}</div>
-  <div class="row"><button class="btn ghost" id="cNo">关闭</button><button class="btn g" data-now id="bigRe">重新拉取</button></div>`);
- $('#cNo').onclick=closeModal;
- $('#bigRe').onclick=async()=>{const t=await avPullText(u);if(t)avTxtSet(u,t);else if(t===null){avTxtClear(u);avSetCache(u,'');}
-  avResetShow(u);toast(t?'已重新拉取':'未获取到文件',t?'s':'w');closeModal();
-  if(tab==='admin')await loadAvatarAdmin();else render();};
-}
-/* 长按绑定：pointerdown 计时 550ms / 右键菜单兜底 */
-function avBindLongPress(){
- let tm=null,el=null;
- document.addEventListener('pointerdown',e=>{
-  const t=e.target.closest&&e.target.closest('[data-avlong]');if(!t)return;
-  el=t;tm=setTimeout(()=>{tm=null;if(el)avBigDlg(el.dataset.avlong);},550);
- });
- const cancel=()=>{if(tm){clearTimeout(tm);tm=null;}el=null;};
- document.addEventListener('pointerup',cancel);
- document.addEventListener('pointermove',e=>{if(el&&Math.abs(e.movementX||0)+Math.abs(e.movementY||0)>8)cancel();});
- document.addEventListener('pointercancel',cancel);
- document.addEventListener('contextmenu',e=>{const t=e.target.closest&&e.target.closest('[data-avlong]');
-  if(t){e.preventDefault();cancel();avBigDlg(t.dataset.avlong);}});
-}
-/* 单项刷新：只重拉这一个文件，随后重绘栏目 */
-async function avRefreshOne(u,quiet){
- const x=await avFetchOne(u);
- avStamp=Date.now();
- AVADMIN.list=AVADMIN.list.filter(y=>y.user!==u);
- if(x)AVADMIN.list.push(x);
- if(u===ME.user){x&&!x.invalid?avSetCache(u,x.data):avSetCache(u,'');}
- if(x&&!x.invalid)avResetShow(u);
- AVADMIN.list.sort((a,b)=>String(a.user).localeCompare(String(b.user)));
- AVADMIN.at=avStamp;
- if(!quiet)toast(x?(x.invalid?'数据损坏：'+x.why:'已刷新 '+u+' 的头像'):'未获取到 '+u+' 的头像',x&&!x.invalid?'s':'w');
- if(tab==='admin')loadAdmin();else render();   /* 管理页是 data-dyn 动态区，只有 loadAdmin 会重注入 */
- return x;
-}
-/* 单项删除：服务端尚未开放删他人，先只放行自己的，绝不误删自己 */
-async function avDelOne(u){
- if(!ME||u!==ME.user){toast('服务端尚未开放删除他人头像（待改服务端）','w');return;}
- try{await call('/avatar/del',{});
-  ME.avatarAt=0;avSetCache(u,'');avTxtClear(u);avResetShow(u);saveMe();
-  AVADMIN.list=AVADMIN.list.filter(x=>x.user!==u);
-  AVADMIN.at=Date.now();
-  toast('头像已删除');if(tab==='admin')loadAdmin();render();}
- catch(e){toast(e.message,'e');}
-}
-/* ===== 能力配置 =====
-   caps.json 是功能清单：页面读它拿参数、决定哪些功能可用；原生按它放行通用原语。
-   以后加功能只改 caps.json + 页面资源（可热更新），DEX 不用动。 */
-let CAPS=null,CBQ={};
-function caps(){return CAPS||{features:{},primitives:{}};}
-function loadCaps(){
- if(window.MKQ&&MKQ.call){MKQ.call('readConf','{}');return;}
- fetch('caps.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null)
-  .then(o=>{if(o&&o.features){CAPS=o;if(typeof render==='function')render();}}).catch(()=>{});
-}
-/* 通用原语调用：统一的 Promise 回调入口，不随能力增减改代码 */
-function mkq(name,args){
- return new Promise(res=>{
-  CBQ[name]=res;
-  if(window.MKQ&&MKQ.call){MKQ.call(name,JSON.stringify(args||{}));return;}
-  res({err:'当前环境不支持该能力'});
- });
-}
-window.__mkqCall=function(n,r){let j={};try{j=JSON.parse(r||'{}');}catch(e){}
- if(n==='readConf'){try{CAPS=JSON.parse(r||'{}');}catch(e){}if(typeof render==='function')render();}
- const q=CBQ[n];if(q){delete CBQ[n];q(j);}};
-function avPick(btn){const f=$('#avFile');if(!f){toast('上传控件未就绪','w');return;}
- toast('请选择一张图片','w');if(btn){btn.disabled=true;btn.dataset.avtxt=btn.textContent;btn.textContent='上传中…';}
- setTimeout(()=>{if(btn&&btn.dataset.avtxt){btn.disabled=false;btn.textContent=btn.dataset.avtxt;delete btn.dataset.avtxt;}},25000);
- f.click();}
-function compressAvatar(file){
- return new Promise((res,rej)=>{
-  const c0=caps().features.avatar||{size:256,quality:.88,maxKB:64};
-  if(file.size>20*1024*1024){rej(new Error('原图过大，请换一张'));return;}
-  const rd=new FileReader();
-  rd.onerror=()=>rej(new Error('读取失败'));
-  rd.onload=()=>{
-   const im=new Image();
-   im.onerror=()=>rej(new Error('图片解码失败'));
-   im.onload=()=>{
-    const S=Math.max(32,Math.min(1024,Number(c0.size)||256)),q0=Math.max(.1,Math.min(1,Number(c0.quality)||.88)),lim=(Number(c0.maxKB)||64)*1024;
-    const c=document.createElement('canvas');c.width=S;c.height=S;
-    const g=c.getContext('2d');if(!g){rej(new Error('浏览器不支持画布压缩'));return;}
-    const side=Math.min(im.width,im.height),sx=(im.width-side)/2,sy=(im.height-side)/2;
-    g.drawImage(im,sx,sy,side,side,0,0,S,S);
-    const enc=q=>{let d=c.toDataURL('image/webp',q);if(d.indexOf('data:image/webp')!==0)d=c.toDataURL('image/jpeg',q);return d;};
-    let out=enc(q0),b64=out.split(',')[1]||'';
-    for(let q=q0-.14;q>=.26&&b64.length*3/4>lim;q-=.12){out=enc(q);b64=out.split(',')[1]||'';}
-    if(b64.length*3/4>lim){rej(new Error('压缩后仍超过上限，请换一张'));return;}
-    res(out);
-   };
-   im.src=rd.result;
-  };
-  rd.readAsDataURL(file);
- });
-}
-function viewMe(){
- const lv=ME?ME.level:0;
- const au=avUrl(),ini=ME?esc(String(ME.user).slice(0,1).toUpperCase()):'?';
- return `<div class="card hi"><h2>${ic('user')} 我的</h2>
-  <div class="avbox">
-   <div class="avimg" id="avBtn" title="点击更换头像">${au?`<img src="${au}" data-avu="${esc(ME.user)}" data-avlong="${esc(ME.user)}" onerror="avImgFail(this,this.dataset.avu)">`:''}<span class="avph">${ini}</span></div>
-   <div class="avinfo"><div class="nm">${ME?disp(ME.user,ME.prefix):'（无数据）'}</div><div class="rl">${LV[lv]}</div></div>
-  </div>
-  ${!ME?`<button class="btn g" id="toAuthBtn">登录 / 注册</button>`:''}
-  ${ME?`<div class="avops"><button class="mini" id="avSetBtn">更换头像</button><button class="mini" id="avDelBtn">清除头像</button><button class="mini" id="avRefrBtn">刷新头像</button></div>`:''}
-  ${ME&&caps().features.prefix&&caps().features.prefix.enabled?`<div class="avops"><button class="mini" id="pfxSetBtn">${ME.prefix?'修改前缀':'设置前缀'}</button>${ME.prefix?`<button class="mini" id="pfxDelBtn">清除前缀</button>`:''}</div>`:''}
-  ${!ME?'':`<input type="file" id="avFile" accept="image/*" style="display:none">`}
-  <button class="btn ghost" id="toDetailBtn">详情</button></div>
- ${settingsHTML()}`;
-}
-function viewDetail(){
- const lv=ME.level;
- return `<div class="card hi"><h2>${ic('idcard')} 详情<button class="mini" id="backMeBtn" style="margin-left:auto">返回</button></h2></div>
- <div class="card">
-  <div class="kv"><span>用户名</span><code>${esc(ME.user)}</code></div>
-  <div class="kv"><span>权限等级</span><code>${lv}</code></div>
-  <div class="kv"><span>权限名称</span><code>${LV[lv]}</code></div>
-  <div class="kv"><span>密码</span><code>${showPass?esc(ME.pass||'******'):'******'}</code>
-   <button class="mini" id="passTglBtn">${showPass?'关':'开'}</button>
-   ${!ME.isRoot?`<button class="mini p" id="chpassBtn">修改</button>`:''}</div>
-  <div class="kv"><span>秘钥</span><code>${ME.key?'（已设置）':(ME.keyUsed?'（已使用）':'（无秘钥）')}</code></div>
- </div>
- <div class="card">
-  <div class="danger">!!!点击后将取消登录状态!!!</div>
-  <button class="btn logout" id="logoutBtn">退出登录</button>
-  <div class="danger" style="margin-top:14px">忘记密码可联系管理员查询</div>
- </div>`;
-}
-
-/* ===== 管理 ===== */
-async function usersHTML(){
- const j=await call('/admin/users');
- return j.list.map(u=>{
-  const tags=`<span class="tag t${u.level}">${LV[u.level]}</span>${u.disabled?'<span class="tag t-dis">已禁用</span>':''}`;
-  const info=`<div class="u1"><span class="un">${disp(u.user,u.prefix)}</span>${tags}<span class="u2">${u.level} · ${LV[u.level]}</span></div>
-   <div class="u2">密码：${esc(u.pass)}</div>
-   <div class="uv"><span>秘钥：</span><code>${u.key?esc(u.key):(u.keyUsed?'（已使用）':'（无秘钥）')}</code>
-   ${u.key?`<button class="mini" data-copy="${esc(u.key)}">复制</button>`:(u.keyUsed?`<button class="mini" data-reissue="${esc(u.user)}">补发秘钥</button>`:'')}</div>`;
-  const acts=`<div class="acts">
-   ${ME.isRoot&&!u.isRoot?`<button class="mini p" data-setkey="${esc(u.user)}" data-has="${u.key||u.keyUsed?1:0}">${ic('key')} 设置秘钥</button>`:''}
-   ${ME.isRoot&&!u.isRoot?`<button class="mini p" data-role="${esc(u.user)}" data-lv="${u.level}">${ic('swap')} 修改权限</button>`:''}
-   ${!u.isRoot&&(ME.level>=2||u.level<ME.level)?`<button class="mini" data-reset="${esc(u.user)}">${ic('refresh')} 重置密码</button>`:''}
-   ${!u.isRoot&&ME.level>=2?`<button class="mini d" data-del="${esc(u.user)}">${ic('trash')} 删除账户</button>`:''}
-   ${!u.isRoot&&ME.level>=2?`<button class="mini" data-pfx="${esc(u.user)}" data-cur="${esc(u.prefix||'')}">${u.prefix?'改前缀':'加前缀'}</button>${u.prefix?`<button class="mini d" data-pfxdel="${esc(u.user)}">清前缀</button>`:''}`:''}</div>`;
-  return `<div class="ur ${u.disabled?'off':''}">${info}${!u.isRoot&&(ME.level>=2||u.level<ME.level)?acts:''}</div>`;
- }).join('')||'<div class="empty">暂无下属账号</div>';
-}
-async function keysHTML(){if(ME.level<2)return '';
- const j=await call('/admin/keys');
- const list=ME.level>=3?j.list:j.list.filter(k=>!k.used||k.by===ME.user);
- if(!list.length)return '<div class="empty">还没有秘钥，点上面生成一个</div>';
- return list.map(k=>`<div class="kr"><div style="flex:1;min-width:0">
-  <div class="id">${esc(k.code)}</div>
-  <div class="who">${k.used?`已被 ${esc(k.usedBy||'?')} 使用`:(k.bound?`已绑定 ${esc(k.bound)}`:'未启用 · '+fmt(k.at))}</div></div>
-  <span class="st ${k.used?'s-used':'s-free'}">${k.used?'已启用':'未启用'}</span>
-  <button class="mini" data-copy="${esc(k.code)}">复制</button>
-  ${k.canDel?`<button class="mini d" data-delkey="${k.id}" data-used="${k.used?1:0}">删除</button>`:''}</div>`).join('');
-}
-async function adminHTML(){
- const [us,ks]=await Promise.all([usersHTML(),keysHTML()]);
- return `<div class="card"><h2>${ic('users')} 账号管理 <span class="n">${ME.level>=3?'ROOT 可见全部':'仅显示普通用户和自己'}</span></h2><div class="utb">${us}</div></div>
- <div class="card"><h2>${ic('key')} 秘钥管理</h2>
-  <h2 style="margin-top:18px">秘钥队列</h2>${ks}</div>
- ${avAdminHTML()}`;
-}
-function viewAdmin(){
- return `<div class="card"><h2>${ic('sliders')} 管理</h2>
-  <button class="btn g" id="newUserBtn">${ic('userplus')} 新建账号</button>
-  <div class="row"><button class="btn ok" id="genKeyBtn">${ic('plus')} 生成秘钥</button><button class="btn g" id="customKeyBtn">${ic('pencil')} 自定义秘钥</button></div></div>
- <div id="adArea" data-dyn="1"><div class="empty">加载中…</div></div>`;
-}
-
-/* ===== 弹窗 ===== */
-function chpassDlg(){
- modal(`<h3>${ic('lock')} 修改密码</h3>
-  <label>旧密码</label><input id="o1" type="password">
-  <label>重复旧密码</label><input id="o2" type="password">
-  <label>新密码（至少 6 位，不能与旧密码相同）</label><input id="n1" type="password">
-  <div class="row"><button class="btn ghost" id="cNo">取消</button><button class="btn ok" id="cYes">确认修改</button></div>`);
- $('#cNo').onclick=closeModal;
- $('#cYes').onclick=async e=>{const b=e.currentTarget;const o1=$('#o1').value,o2=$('#o2').value,n1=$('#n1').value;
-  if(!o1||o1!==o2)return toast('两次旧密码不一致','e');
-  if(n1.length<6)return toast('新密码至少 6 位','e');
-  if(n1===o1)return toast('新密码不能与旧密码相同','e');
-  b.disabled=true;try{const j=await call('/chpass',{old:o1,re:o2,pass:n1});closeModal();toast(j.msg||'密码已修改');if(!ME.isRoot)ME.pass=n1;}catch(e){toast(e.message,'e');b.disabled=false;b.textContent='确认修改';}};
-}
-function newUserDlg(){
- modal(`<h3>${ic('plus')} 新建账号</h3>
-  <label>用户名（3-20 位字母 / 数字 / 下划线）</label><input id="nu" value="">
-  <label>密码（至少 6 位）</label><input id="np" value="">
-  <label>权限等级</label><select id="nl"><option value="1">1 · 普通用户</option><option value="2">2 · 管理员</option></select>
-  <div class="row"><button class="btn ghost" id="cNo">取消</button><button class="btn ok" id="cYes">确认创建</button></div>`);
- $('#cNo').onclick=closeModal;
- $('#cYes').onclick=async e=>{const b=e.currentTarget;const user=$('#nu').value.trim(),pass=$('#np').value,level=Number($('#nl').value);
-  if(!/^[A-Za-z0-9_]{3,20}$/.test(user))return toast('用户名格式不对','e');
-  if(pass.length<6)return toast('密码至少 6 位','e');
-  b.disabled=true;try{const j=await call('/admin/create',{user,pass,level});
-   modal(`<h3>${ic('check')} 账号已创建</h3>
-    <div class="uv"><span style="width:56px;color:var(--sub)">用户名</span><code>${esc(j.account.user)}</code></div>
-    <div class="uv"><span style="width:56px;color:var(--sub)">密码</span><code>${esc(j.account.pass)}</code></div>
-    <div class="uv"><span style="width:56px;color:var(--sub)">秘钥</span><code>${esc(j.account.key)}</code></div>
-    <div class="uv"><span style="width:56px;color:var(--sub)">权限</span><code>${j.account.level} · ${LV[j.account.level]}</code></div>
-    <div class="msg w" style="margin-top:12px">请现在截图保存。</div>
-    <button class="btn" id="cpAll">${ic('copy')} 复制账号信息</button><button class="btn ghost" id="cNo2">关闭</button>`);
-   $('#cpAll').onclick=()=>copy(`用户名：${j.account.user}\n密码：${j.account.pass}\n秘钥：${j.account.key}\n权限：${j.account.level} ${LV[j.account.level]}`);
-   $('#cNo2').onclick=closeModal;
-   loadAdmin();}catch(e){toast(e.message,'e');b.disabled=false;b.textContent='确认创建';}};
-}
-function roleDlg(u,cur){
- const to=cur===1?2:1;
- modal(`<h3>${ic('swap')} 修改权限</h3><div class="muted">将 <b>${esc(u)}</b> 从「${LV[cur]}」改为：</div>
-  <button class="btn g" id="cYes">${to} · ${LV[to]}</button><button class="btn ghost" id="cNo" style="margin-top:10px">取消</button>`);
- $('#cNo').onclick=closeModal;
- $('#cYes').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{await call('/admin/setrole',{user:u,level:to});closeModal();toast(`${u} 已变为${LV[to]}，已即时生效`);loadAdmin();}catch(e){toast(e.message,'e');b.disabled=false;}};
-}
-function resetDlg(u){
- modal(`<h3>${ic('refresh')} 重置密码</h3><div class="muted">给 <b>${esc(u)}</b> 设置新密码</div>
-  <label>新密码（至少 6 位）</label><input id="np" type="password">
-  <div class="row"><button class="btn ghost" id="cNo">取消</button><button class="btn ok" id="cYes">确认重置</button></div>`);
- $('#cNo').onclick=closeModal;
- $('#cYes').onclick=async e=>{const b=e.currentTarget;const p=$('#np').value;if(p.length<6)return toast('密码至少 6 位','e');
-  b.disabled=true;try{await call('/admin/resetpass',{user:u,pass:p});closeModal();modal(`<h3>${ic('check')} 已重置</h3><div class="muted">${esc(u)} 的新密码：</div><div class="uv"><code>${esc(p)}</code><button class="mini" data-copy="${esc(p)}">复制</button></div><button class="btn ghost" id="cNo2" style="margin-top:14px">关闭</button>`);$('#cNo2').onclick=closeModal;}catch(e){toast(e.message,'e');b.disabled=false;}};
-}
-function delDlg(u){
- modal(`<h3>${ic('trash')} 删除账户</h3><div class="muted">删除 <b>${esc(u)}</b> 需要输入<b>该用户的密码</b>确认。</div>
-  <label>${esc(u)} 的密码</label><input id="dp" type="text" autocomplete="off">
-  <div class="row"><button class="btn ghost" id="cNo">取消</button><button class="btn bad" id="cYes">确认删除</button></div>`);
- $('#cNo').onclick=closeModal;
- $('#cYes').onclick=async e=>{const b=e.currentTarget;const p=$('#dp').value;if(!p)return toast('请输入对方密码','e');
-  b.disabled=true;try{await call('/admin/deluser',{user:u,pass:p});closeModal();toast('账户已删除');loadAdmin();}catch(e){toast(e.message,'e');b.disabled=false;b.textContent='确认删除';}};
-}
-function customKeyDlg(){
- modal(`<h3>${ic('pencil')} 自定义秘钥</h3>
-  <label>自定义段（1-20 位字母 / 数字 / 下划线）</label><input id="ck" class="mono" placeholder="MAKUR" autocomplete="off">
-  <div class="row"><button class="btn ghost" id="cNo">取消</button><button class="btn ok" id="cYes">生成</button></div>`);
- $('#cNo').onclick=closeModal;
- $('#cYes').onclick=async e=>{const b=e.currentTarget, tag=$('#ck').value.trim();
-  if(!/^[A-Za-z0-9_]{1,20}$/.test(tag))return toast('自定义段格式不对','e');
-  b.disabled=true;try{const j=await call('/admin/customkey',{tag});
-   modal(`<h3>${ic('check')} 秘钥已生成</h3><div class="uv"><code style="font-size:16px">${esc(j.key.code)}</code><button class="mini" data-copy="${esc(j.key.code)}">复制</button></div><button class="btn ghost" id="cNo" style="margin-top:0">关闭</button>`);
-   $('#cNo').onclick=closeModal;on('[data-copy]',b=>copy(b.dataset.copy));loadAdmin();
-  }catch(e){toast(e.message,'e');b.disabled=false;b.textContent='生成';}};
-}
-async function setKeyDlg(u,has){
- if(has){confirmBox('清除该账号的秘钥？',`将删除 <b>${esc(u)}</b> 正在使用的秘钥，账号侧同步显示「无秘钥」。`,async()=>{await call('/admin/setkey',{user:u});toast('已清除秘钥');loadAdmin();},true);return;}
- let free;try{const j=await call('/admin/keys');free=j.list.filter(k=>!k.used&&!k.bound);}catch(e){return toast(e.message,'e');}
- if(!free.length)return toast('没有未使用的秘钥，先生成一枚','w');
- modal(`<h3>${ic('key')} 设置秘钥</h3><div class="muted">给 <b>${esc(u)}</b> 分配一枚未使用的秘钥。</div>
-  <label>选择秘钥</label><select id="sk">${free.map(k=>`<option value="${esc(k.id)}">${esc(k.code)}</option>`).join('')}</select>
-  <div class="row"><button class="btn ghost" id="cNo">取消</button><button class="btn ok" id="cYes">确认分配</button></div>`);
- $('#cNo').onclick=closeModal;
- $('#cYes').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{const j=await call('/admin/setkey',{user:u,id:$('#sk').value});
-   modal(`<h3>${ic('check')} 秘钥已启用</h3><div class="muted">已分配给 <b>${esc(u)}</b>。</div>
-    <div class="uv" style="margin-top:10px"><code style="font-size:16px">${esc(j.code)}</code><button class="mini" data-copy="${esc(j.code)}">复制</button></div>
-    <button class="btn ghost" id="cNo" style="margin-top:14px">关闭</button>`);
-   $('#cNo').onclick=closeModal;on('[data-copy]',b=>copy(b.dataset.copy));loadAdmin();
-  }catch(e){toast(e.message,'e');b.disabled=false;b.textContent='确认分配';}};
-}
-
-
-/* ===== 主页门户层：椭圆轨道三球 + 齿轮 + 右状态栏 ===== */
-const BALLS=[{k:'dl',n:'下载APP',i:'download'},{k:'web',n:'网页端',i:'ticket'},{k:'fb',n:'反馈',i:'megaphone'}];
-const TAU=Math.PI*2;
-let ballRot=0,ballAnimating=false,sideOpen=false;
-const LVN=()=>LV[ME?ME.level:0];
-function viewHome(){
- return '<div class="balls" id="balls">'+
-  '<svg class="trail" id="trail" preserveAspectRatio="none">'+[0,1,2].map(i=>`<path class="tl" data-i="${i}" d=""/>`).join('')+'</svg>'+
-  BALLS.map((b,i)=>`<div class="ball" data-b="${i}">${ic(b.i)}<em>${b.n}</em></div>`).join('')+'</div>'+
-  '<div class="hfoot" id="hfoot"><span class="fdot"></span><span id="hNet">已连接</span><span class="fver" id="fver">'+esc(WEB_VER||'—')+'</span></div>';
-}
-/* 轨道：phi=0 为最近点（最大、最低），±120° 为远端（小、略高） */
-function orbit(phi){
- const c=Math.cos(phi),far=1-c;
- return {x:ORB.ax*Math.sin(phi),y:-ORB.ay*far,s:1-.20*far,z:Math.round(10*(1-.2*far))};
-}
-function orbAt(i,rot){return orbit((i-rot)*TAU/3);}
-function ballPos(i){const d=(i-ballRot+3)%3;return d===0?0:(d===1?1:-1);}
-function applyBalls(rot){
- const c=$('#balls');if(!c)return;
- const W=c.clientWidth||320,H=c.clientHeight||300;
- document.querySelectorAll('.ball').forEach((el,i)=>{
-  const o=orbAt(i,rot);
-  el.style.transform=`translate(-50%,-50%) translate(${o.x}px,${o.y}px) scale(${o.s})`;
-  el.style.opacity=String(.72+.28*o.s);
-  el.style.zIndex=String(o.z);
-  const mid=Math.abs(Math.sin((i-rot)*TAU/3))<.01&&Math.cos((i-rot)*TAU/3)>.99;
-  el.classList.toggle('p0',mid);el.classList.toggle('ps',!mid);
- });
- c.dataset.w=W;c.dataset.h=H;
-}
-function layoutBalls(){applyBalls(ballRot);}
-/* 按运动反方向抛洒粒子 */
-function spawnPt(o,dx,dy){
- const c=$('#balls');if(!c)return;
- const len=Math.hypot(dx,dy)||1;
- const e=document.createElement('i');e.className='pt';
- e.style.left=(Number(c.dataset.w||320)/2+o.x)+'px';
- e.style.top=(Number(c.dataset.h||300)/2+o.y)+'px';
- e.style.setProperty('--px',(dx/len*22)+'px');
- e.style.setProperty('--py',(dy/len*22)+'px');
- c.appendChild(e);
- setTimeout(()=>e.remove(),560);
-}
-function easeKick(t){const c1=1.35,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2);}
-let trailSeq=0;
-function drawTrail(c,pts){
- const paths=c.querySelectorAll('.tl');
- pts.forEach((arr,i)=>{
-  if(arr.length<2)return;
-  paths[i].setAttribute('d','M'+arr.map(q=>q[0].toFixed(1)+' '+q[1].toFixed(1)).join(' L'));
- });
-}
-function rotateBalls(delta){
- if(ballAnimating)return;
- ballAnimating=true;
- const start=ballRot,DUR=560,raf=window.requestAnimationFrame||(cb=>setTimeout(cb,16));
- const tr=$('#trail');const seq=++trailSeq;
- if(tr)tr.classList.remove('fade');
- const pts=[[],[],[]];
- let prev=[0,1,2].map(i=>orbAt(i,start)),t0=0;
- const step=ts=>{
-  if(page!=='home'){ballAnimating=false;return;}   /* 旋转中切页不留下残影 */
-  if(!t0)t0=ts;
-  const p=Math.min(1,(ts-t0)/DUR),rot=start+delta*easeKick(p);
-  applyBalls(rot);
-  const cur=[0,1,2].map(i=>orbAt(i,rot));
-  const c=$('#balls'),W=Number(c&&c.dataset.w||320),H=Number(c&&c.dataset.h||330);
-  cur.forEach((o,i)=>{
-   pts[i].push([W/2+o.x,H/2+o.y]);
-   spawnPt(o,prev[i].x-o.x,prev[i].y-o.y);
-  });
-  if(tr)drawTrail(tr,pts);
-  prev=cur;
-  if(p<1)raf(step);
-  else{
-   ballRot=(start+delta+3)%3;applyBalls(ballRot);ballAnimating=false;
-   if(tr)tr.classList.add('fade');
-   setTimeout(()=>{if(seq!==trailSeq||!tr)return;tr.querySelectorAll('.tl').forEach(q=>q.setAttribute('d',''));},620);
+  if(bad.length){
+   await mutate(async db=>{if(!db.avatars)return;
+    for(const u of Object.keys(db.avatars))if(bad.indexOf(avKey(u))>=0)delete db.avatars[u];});
+   console.error('[AV] 已清理损坏头像',bad.length,'项');
   }
- };
- raf(step);
+ }catch(e){console.error('[AV] sweep',String(e&&e.message||e));}
 }
-function ballClick(ev){
- if(ballAnimating)return;                       /* 动画播放中操作无反馈 */
- const el=ev.currentTarget,i=Number(el.dataset.b),p=ballPos(i);
- if(p!==0){rotateBalls(p===1?1:-1);return;}       /* 右球顺时针、左球逆时针，方向对称 */
- arm2(el,()=>runBall(BALLS[i].k),ev);           /* 中间球：一次高亮、两次才运行 */
-}
-async function runBall(k){
- if(k==='dl'){
-  if(!UP_READY)await loadUpdateTxt();
-  if(!UP_READY||!APK_URL){toast('下载链接尚未就绪，请稍后重试','w');return;}
-  location.href=APK_URL;return;   /* 只认仓库清单，无任何本地兜底链接 */
- }
- if(k==='web'){page='app';tab='take';sub='';render();return;}
- if(k==='fb'){
-  modal(`<h3>${ic('megaphone')} 反馈</h3><div class="muted" style="line-height:1.9;margin:6px 0 12px">管理员暂未接入API<br>精力不足 请谅解</div><button class="btn ghost" id="cNo">关闭</button>`);
-  $('#cNo').onclick=closeModal;
- }
-}
-function fillSide(){
- const a=$('#sUser'),b=$('#sLv'),lg=$('#sideLoginBtn');
- if(a)a.textContent=ME?ME.user:'无数据';
- if(b)b.textContent=String(ME?ME.level:0);
- if(lg)lg.style.display=ME?'none':'';           /* 已有账户不显示登录/注册 */
-}
-function fillHomeInfo(){
- const u=$('#hUser');if(u)u.innerHTML=`${ME?esc(ME.user):'无数据'} <span>${LVN()}</span>`;
- if(sideOpen)fillSide();
-}
-function openSide(){sideOpen=true;fillSide();$('#side').classList.add('on');$('#sideDim').classList.add('on');}
-function closeSide(){if(!sideOpen)return;sideOpen=false;$('#side').classList.remove('on');$('#sideDim').classList.remove('on');}
-/* 齿轮：第一次高亮并转起来，第二次划入右状态栏 */
-function gearClick(ev){
- const el=$('#gearBtn');if(!el)return;
- if(sideOpen){closeSide();return;}
- arm2(el,()=>openSide(),ev,()=>el.classList.add('spinning'));
-}
-/* 右状态栏展示时，点击非右状态栏处即缩回（带动画） */
-document.addEventListener('click',e=>{
- if(!sideOpen)return;
- const side=$('#side'),gear=$('#gearBtn');
- if(side&&side.contains(e.target))return;
- if(gear&&gear.contains(e.target))return;
- closeSide();
-},true);
-function bindHome(){
- const g=$('#gearBtn');if(g)g.onclick=gearClick;
- const lg=$('#sideLoginBtn');if(lg)lg.onclick=()=>{closeSide();page='auth';auth='login';render();};
- const dm=$('#sideDim');if(dm)dm.onclick=closeSide;
- document.querySelectorAll('.ball').forEach(el=>el.onclick=ballClick);
- fillHomeInfo();layoutBalls();
-}
-
-/* ===== 事件 ===== */
-/* 二次点击：第一次只做边缘高光，高光常驻不会自己消失；
-   只有「第二次点的是别处」才让旧高光渐隐（时长取 armFade，默认 150ms），
-   第二次点它本身则渐隐并执行动作。 */
-const armMap=new Map();
-function fadeArm(el){
- const st=armMap.get(el);if(!st)return;
- if(st.timer)clearTimeout(st.timer);
- st.timer=null;st.armed=false;
- el.classList.remove('spinning');
- el.classList.add('fading');
- st.timer=setTimeout(()=>{el.classList.remove('armed','fading');armMap.delete(el);},armFade);
-}
-/* 点别处（非当前高光按钮）→ 旧高光进入渐隐；全局只保留一个高光 */
-document.addEventListener('click',e=>{
- for(const [el,st] of [...armMap]){
-  if(st.armed&&!el.contains(e.target))fadeArm(el);
- }
-},true);
-function arm2(el,fn,ev,onArm){
- if(!el||el.disabled)return;
- let st=armMap.get(el);
- if(!st){st={armed:false,timer:null};armMap.set(el,st);}
- if(!st.armed){
-  if(st.timer)clearTimeout(st.timer);
-  st.timer=null;st.armed=true;
-  el.classList.remove('fading');el.classList.add('armed');
-  if(onArm)onArm(el);
-  return;
- }
- fadeArm(el);fn(el,ev);
-}
-function on(sel,fn){
- document.querySelectorAll(sel).forEach(el=>el.onclick=ev=>{
-  const t=ev.target.closest(sel);if(!t)return;
-  /* 绑定/更换这类入口单击即生效，不走危险操作的二次确认高光 */
-  if(t.hasAttribute('data-now'))fn(t,ev);else arm2(t,fn,ev);
- });
-}
-function bindLogout(){
- on('#logoutBtn',()=>{call('/logout',{}).then(()=>{ME=null;saveMe();auth='login';tab='take';sub='';render();})
-  .catch(e=>toast(e.message,'e'));});
-}
-/* 渐隐时间设置：只允许数字，>1000 收敛到 1000，默认 150 */
-function armFadeDlg(){
- modal(`<h3>请输入渐隐时间（ms）</h3>
-  <input id="armFadeIn" type="text" inputmode="numeric" autocomplete="off" placeholder="0-1000" value="${armFade}">
-  <div class="row"><button class="btn ghost" id="cNo">取消</button><button class="btn ok" id="cYes">确认</button></div>`);
- const inp=$('#armFadeIn');
- inp.oninput=()=>{const c=inp.value.replace(/\D/g,'');if(c!==inp.value)inp.value=c;};
- $('#cNo').onclick=closeModal;
- $('#cYes').onclick=()=>{
-  const raw=inp.value.replace(/\D/g,'');
-  armFade=raw===''?150:Math.min(1000,Number(raw));
-  inp.value=String(armFade);savePref();applyArmFade();closeModal();render();
- };
-}
-function bind(){
- on('[data-copy]',b=>copy(b.dataset.copy));
- on('#toAuthBtn',()=>{sub='auth';auth='login';render();});
- const avf=$('#avFile');if(avf)avf.onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';document.querySelectorAll('[data-avtxt]').forEach(b=>{b.disabled=false;b.textContent=b.dataset.avtxt;delete b.dataset.avtxt;});
- if(!f)return;try{toast('正在压缩图片…','w');const d=await compressAvatar(f);await avUpload(d);}catch(er){toast(er.message,'e');}};
- on('#avBtn',()=>{if(!ME){toast('请先登录','w');return;}avPick();});
- on('#avSetBtn',()=>avPick());
-  on('#avDelBtn',()=>avDel());
- on('#avRefrBtn',()=>avForceRefresh());
- on('[data-avrefr]',b=>avRefreshOne(b.dataset.avrefr));
- on('[data-avdel]',b=>avDelOne(b.dataset.avdel));
- on('[data-avup]',b=>{if(typeof avPick==='function')avPick(b);});
- on('#avPullBtn',()=>avPullAll());
- if(!window.__avLongBound){window.__avLongBound=1;avBindLongPress();}
- avDrawCanvases();
- on('#pfxSetBtn',()=>pfxDlg(null,ME&&ME.prefix));
- on('#pfxDelBtn',()=>pfxDel(null));
- on('[data-pfx]',b=>pfxDlg(b.dataset.pfx,b.dataset.cur));
- on('[data-pfxdel]',b=>pfxDel(b.dataset.pfxdel));
- on('#toDetailBtn',async()=>{if(!ME||ME.level<1){toast('请先登录','w');return;}
-  sub='detail';render();await meSync();if(sub==='detail')render();});
- on('#backMeBtn',()=>{sub='';render();});
- on('#passTglBtn',()=>{showPass=!showPass;render();});
- on('#vibBtn',()=>{vibOn=!vibOn;savePref();render();});
- on('#flashBtn',()=>{flashOn=!flashOn;savePref();render();});
- on('#armFadeBtn',armFadeDlg);
- on('#fontWBtn',fontWDlg);
- on('#stCopyBtn',stateCopyDlg);
- on('#stImportBtn',stateImportDlg);
- const vr=$('#volRange');if(vr)vr.oninput=e=>{vol=Number(e.target.value);savePref();const v=$('#volVal');if(v)v.textContent=vol+'%';};
- on('#takeBtn',async b=>guard(async()=>{b.disabled=true;try{const j=await call('/take',{});toast('取号成功！你是 '+j.no+' 号');await refresh();render();}catch(e){toast(e.message,'e');b.disabled=false;}}));
- on('#toggleBtn',()=>guard(async()=>{const j=await call('/admin/toggle',{});ST.open=j.open;render();},2));
- on('#nextBtn',()=>guard(async()=>{const q=ST.queue;if(!q.length)return toast('队列空了','w');
-  const j=await call('/admin/next',{});modal(`<h3>${ic('megaphone')} 请 ${esc(j.ticket.user)}</h3><div class="muted">号：${esc(j.ticket.no)}</div><button class="btn ok" id="cNo">知道了</button>`);$('#cNo').onclick=closeModal;},2));
- on('#resetBtn',()=>guard(async()=>{await call('/admin/reset',{});toast('队列已清空');await refresh();render();},2));
- on('[data-done]',b=>guard(async()=>{await call('/admin/done',{no:b.dataset.done});toast('已消号');await refresh();render();},2));
- on('[data-cancel]',b=>guard(async()=>{await call('/cancel',{no:b.dataset.cancel});toast('已移出');await refresh();render();},1));
- on('[data-qdetail]',queueDetail);
- on('#chpassBtn',chpassDlg);
- bindLogout();
- on('#newUserBtn',newUserDlg);
- on('#genKeyBtn',async()=>{const j=await call('/admin/genkey',{});
-  modal(`<h3>${ic('check')} 秘钥已生成</h3><div class="uv"><code style="font-size:16px">${esc(j.key.code)}</code><button class="mini" data-copy="${esc(j.key.code)}">复制</button></div><button class="btn ghost" id="cNo" style="margin-top:0">关闭</button>`);
-  $('#cNo').onclick=closeModal;on('[data-copy]',b=>copy(b.dataset.copy));loadAdmin();});
- on('[data-role]',b=>roleDlg(b.dataset.role,Number(b.dataset.lv)));
- on('[data-reset]',b=>resetDlg(b.dataset.reset));
- on('[data-del]',b=>delDlg(b.dataset.del));
- on('#customKeyBtn',customKeyDlg);
- on('[data-setkey]',b=>setKeyDlg(b.dataset.setkey,b.dataset.has==='1'));
- on('[data-reissue]',async b=>{const j=await call('/admin/rekey',{user:b.dataset.reissue});
-  modal(`<h3>${ic('check')} 新秘钥</h3><div class="uv"><code style="font-size:16px">${esc(j.key.code)}</code><button class="mini" data-copy="${esc(j.key.code)}">复制</button></div><button class="btn ghost" id="cNo" style="margin-top:14px">关闭</button>`);$('#cNo').onclick=closeModal;on('[data-copy]',b=>copy(b.dataset.copy));loadAdmin();});
- on('[data-delkey]',async b=>{await call('/admin/delkey',{id:b.dataset.delkey});toast('已删除');loadAdmin();});
- bindBoard();
-}
-let adminDrawn='',adminSeq=0,paintedView='';
-async function loadAdmin(){const el=$('#adArea');if(!el)return;
- const seq=++adminSeq;
- if(!ME||ME.level<2){if(el.innerHTML!==''){el.innerHTML='';adminDrawn='';}return;}
- try{const h=await adminHTML();if(seq!==adminSeq||!el.isConnected)return;
-  if(adminDrawn===h&&el.dataset.drawn==='1')return;
-  patchDOM(el,h);el.dataset.drawn='1';adminDrawn=h;bind();}
- catch(e){el.innerHTML=`<div class="msg e">${esc(e.message)}</div>`;}}
-
-/* ===================== 公告板 =====================
-   扁平节点 + 两栏排布；同级按创建时间升序，左→右、上→下；分区可无限嵌套。
-   管理员的加号/垃圾桶/笔记本只在有权限时出现；文本项目类似文件夹里的 txt。 */
-let BOARD={nodes:[],can:false,ready:false,stale:false},bcur='',btxt=null,bEdit=false,bDraft='';
-function bCan(){return !!(ME&&!ME.disabled&&ME.level>=2);}
-function bNode(id){return BOARD.nodes.find(n=>n.id===id)||null;}
-function bChildren(p){return BOARD.nodes.filter(n=>n.parent===p);}
-function bPath(id){const out=[];let cur=id,g=0;
- while(cur&&g++<50){const n=bNode(cur);if(!n)break;out.unshift(n);cur=n.parent;}return out;}
-async function loadBoard(){
- BOARD.stale=false;
- try{const j=await call('/board');BOARD.nodes=j.nodes||[];BOARD.can=!!j.can;BOARD.ready=true;}
- catch(e){BOARD.ready=true;toast(e.message,'e');}
- if(tab==='board')render();
-}
-function bCrumbs(leaf){
- const chain=bPath(bcur);let h='<div class="bcrumb"><button data-bcrumb="">公告</button>';
- chain.forEach(n=>{h+='<span class="sep">/</span><button data-bcrumb="'+esc(n.id)+'">'+esc(n.name)+'</button>';});
- if(leaf)h+='<span class="sep">/</span><em>'+esc(leaf)+'</em>';
- return h+'</div>';
-}
-function bitemHTML(n){
- return `<div class="bitem ${n.kind}" data-bopen="${esc(n.id)}">${ic(n.kind==='dir'?'folder':'note','bic')}
-  <div class="bname">${esc(n.name)}</div><div class="bmeta">${fmt(n.at)}</div>
-  ${bCan()?`<button class="bdel" data-bdel="${esc(n.id)}" aria-label="删除">${ic('trash')}</button>`:''}</div>`;
-}
-function viewBoard(){
- const head='<div class="card" id="bdHead">'+(BOARD.ready?bCrumbs():'<div class="muted">公告</div>')+'</div>';
- let grid='';
- if(BOARD.ready){
-  const list=bChildren(bcur);
-  grid=list.map(bitemHTML).join('');
-  if(bCan())grid+='<button class="badd" id="bdPlus">'+ic('plus')+'</button>';
-  if(!list.length&&!bCan())grid='<div class="bempty" style="padding:16px 4px">暂无内容</div>';
- }
- return head+'<div class="card" id="bdGrid"><div class="bgrid">'+grid+'</div></div>';
-}
-function viewBText(){
- const n=bNode(btxt);
- const head='<div class="card" id="btHead">'+(BOARD.ready?bCrumbs(n?n.name:''):'<div class="muted">公告</div>')+'</div>';
- if(!BOARD.ready)return head+'<div class="card" id="btBody"></div>';
- if(!n)return head+'<div class="card" id="btBody"><div class="bempty">项目不存在</div></div>';
- const body=bEdit?`<textarea class="bedit" id="btArea" placeholder="请输入内容">${esc(bDraft)}</textarea>`
-  :(n.text?`<pre class="btext">${esc(n.text)}</pre>`:'<div class="bempty">暂无内容</div>');
- const fab=!bCan()?'':(bEdit
-  ? `<div class="bfab"><button id="btUndo" title="撤回">${ic('undo')}</button><button class="done" id="btDone" title="完成">${ic('check')}</button></div>`
-  : `<div class="bfab"><button id="btNote" title="编辑">${ic('note')}</button></div>`);
- return head+'<div class="card" id="btBody">'+body+'</div>'+fab;
-}
-/* 单击即执行，但保留本体的 armed 高光 → 渐隐反馈，不要求点两下 */
-function bOn(sel,fn){
- document.querySelectorAll(sel).forEach(el=>el.onclick=ev=>{
-  const t=ev.target.closest(sel);if(!t||t.disabled)return;
-  t.classList.remove('fading');t.classList.add('armed');
-  if(!armMap.has(t))armMap.set(t,{armed:true,timer:null});
-  fadeArm(t);fn(t,ev);
- });
-}
-function bdAddDlg(){
- const cur=bcur?bNode(bcur):null;
- modal(`<h3>新增</h3><div class="muted">在「${esc(cur?cur.name:'公告')}」中创建</div>
-  <button class="btn g" id="baDir">创建分区</button><button class="btn ghost" id="baTxt">新增文本项目</button>
-  <button class="btn ghost" id="baNo">取消</button>`);
- $('#baNo').onclick=closeModal;$('#baDir').onclick=()=>bdNameDlg('dir');$('#baTxt').onclick=()=>bdNameDlg('txt');
-}
-function bdNameDlg(kind){
- modal(`<h3>请输入名称</h3><input id="baName" maxlength="40" placeholder="${kind==='dir'?'分区名称':'文本项目名称'}">
-  <div class="row"><button class="btn ghost" id="baNo">取消</button><button class="btn g" id="baYes">确认</button></div>`);
- const inp=$('#baName');inp.focus();$('#baNo').onclick=closeModal;
- $('#baYes').onclick=async e=>{const b=e.currentTarget,v=inp.value.trim();if(!v)return toast('请输入名称','w');
-  b.disabled=true;try{await call('/board/add',{parent:bcur,kind,name:v});closeModal();await loadBoard();toast('已创建');}
-  catch(err){toast(err.message,'e');b.disabled=false;}};
- inp.onkeydown=e=>{if(e.key==='Enter')$('#baYes').click();};
-}
-function bdNormalize(){
- if(bcur&&!bNode(bcur))bcur='';               /* 路径失效退回公告主页 */
- if(btxt&&!bNode(btxt)){btxt=null;bEdit=false;sub='';}
-}
-function bdDelDlg(id){
- const n=bNode(id);if(!n)return;
- confirmBox('删除','是否删除该'+(n.kind==='dir'?'分区':'文本项目')+'？',async()=>{
-  await call('/board/del',{id});await loadBoard();bdNormalize();render();toast('已删除');},true);
-}
-function bindBoard(){
- bOn('[data-bcrumb]',b=>{bcur=b.dataset.bcrumb;sub='';btxt=null;bEdit=false;render();});
- bOn('[data-bopen]',b=>{const n=bNode(b.dataset.bopen);if(!n)return;
-  if(n.kind==='dir'){bcur=n.id;sub='';render();}
-  else{btxt=n.id;bDraft=n.text||'';bEdit=false;sub='btxt';render();}});
- bOn('[data-bdel]',(b,ev)=>{ev.stopPropagation();bdDelDlg(b.dataset.bdel);});
- bOn('#bdPlus',bdAddDlg);
- bOn('#btNote',()=>{const n=bNode(btxt);if(!n)return;bEdit=true;bDraft=n.text||'';render();});
- bOn('#btUndo',()=>{bEdit=false;bDraft='';render();});
- bOn('#btDone',async b=>{b.disabled=true;try{await call('/board/save',{id:btxt,text:bDraft});bEdit=false;await loadBoard();toast('已保存');}
-  catch(e){toast(e.message,'e');b.disabled=false;}});
- const ta=$('#btArea');if(ta){ta.oninput=e=>{bDraft=e.target.value;};}
-}
-
-/* ===== 底部导航：胶囊指示器 + 逐站平移动画 ===== */
-function navItems(){return (ME&&ME.level>=2)
- ?[['take','ticket','取号'],['board','megaphone','公告'],['admin','sliders','管理'],['me','user','我的']]
- :[['take','ticket','取号'],['board','megaphone','公告'],['me','user','我的']];}
-let barAnimating=false;
-function barIndex(items){const i=items.findIndex(x=>x[0]===tab);return i<0?0:i;}
-function renderBar(){
- if(page!=='app'){const oldBar=$('#fbar');if(oldBar)oldBar.remove();return;}
- const items=navItems(),sig=items.map(x=>x[0]).join(',');
- let b=$('#fbar');
- if(b&&b.dataset.sig!==sig){b.remove();b=null;}
- if(!b){
-  b=document.createElement('div');b.className='fbar';b.id='fbar';b.dataset.sig=sig;
-  b.innerHTML='<div class="fbind" id="fbind"></div>'+items.map(([k,i,n])=>`<button class="fb" data-t="${k}"><i>${ic(i)}</i><span>${n}</span></button>`).join('');
-  const ind=b.querySelector('#fbind');
-  ind.style.width=`calc((100% - 12px) / ${items.length})`;
-  ind.style.transition='none';ind.style.transform=`translateX(${barIndex(items)*100}%)`;
-  b.onclick=e=>{
-   const x=e.target.closest('[data-t]');if(!x)return;
-   const k=x.dataset.t;if(k===tab)return;
-   const from=barIndex(items),to=items.findIndex(i=>i[0]===k);
-   tab=k;sub='';barAnimating=true;render();
-   glide(from,to).then(()=>{barAnimating=false;barPos=null;snapBar();});
-  };
-  document.body.appendChild(b);
-  barPos=barIndex(items)*100;
- }
- b.querySelectorAll('.fb').forEach(el=>el.classList.toggle('a',el.dataset.t===tab));
-}
-let barPos=null;
-function snapBar(){
- if(barAnimating)return;
- const ind=$('#fbind');if(!ind)return;
- const x=barIndex(navItems())*100;
- if(barPos===x)return;barPos=x;
- ind.style.transition='none';ind.style.transform=`translateX(${x}%)`;
-}
-async function glide(from,to){
- const ind=$('#fbind');if(!ind)return;
- let cur=from;const step=to>from?1:-1;
- while(cur!==to){
-  await new Promise(r=>{
-   ind.style.transition='transform .26s cubic-bezier(.4,0,.2,1)';
-   ind.style.transform=`translateX(${(cur+step)*100}%)`;
-   setTimeout(r,275);
-  });
-  cur+=step;
- }
-}
-
-/* 内容区宽度换算：fixed 层与 720px 内容列对齐 */
-let ORB={ax:104,ay:46};
-function alignFixed(){
- const vw=window.innerWidth||document.documentElement.clientWidth||360;
- const cw=Math.min(vw,720),cl=Math.max(0,(vw-cw)/2),r=document.documentElement.style;
- r.setProperty('--cw',cw+'px');r.setProperty('--cl',cl+'px');
- r.setProperty('--sideL',(cl+cw*.618)+'px');r.setProperty('--sideW',(cw*.382)+'px');
- ORB.ax=Math.min(104,Math.max(60,(cw-28)/2-52));
- if(page==='home')layoutBalls();
-}
-/* ===== 启动 ===== */
-async function refresh(){try{const j=await call('/status');ST=Object.assign({},j,{__net:1});}catch(e){/* 保留上一帧画面，是否断网由连续失败计数决定 */}}
-let netFail=0,netDown=false,loopTimer=null;
-const T_NORMAL=5000,T_RECHECK=3000,T_DOWN=8000;
-function netTip(txt){const ob=document.getElementById('offlineBar');if(ob)ob.style.display=txt?'block':'none';document.body.classList.toggle('netoff',!!txt);
- const hf=$('#hfoot'),hn=$('#hNet');if(hf)hf.classList.toggle('down',!!txt);if(hn)hn.textContent=txt||'已连接';let d=document.querySelector('#netTip');if(!txt){if(d)d.remove();return;}if(!d){d=document.createElement('div');d.id='netTip';d.className='msg w';d.style.cssText='position:fixed;left:14px;right:14px;top:calc(env(safe-area-inset-top) + 10px);z-index:99;margin:0';document.body.appendChild(d);}d.textContent=txt;}
-function saveMe(){try{ME?sessionStorage.setItem('me',JSON.stringify(ME)):sessionStorage.removeItem('me');}catch(e){}}
-function loadMe(){try{const v=sessionStorage.getItem('me');return v?JSON.parse(v):null;}catch(e){return null;}}
-function pillState(net){applyPill('pill '+(net==='fail'?'off':(ST.open?'on':'off')),
- net==='fail'?'网络已断开':net==='ing'?'连接中…':ST.open?'正在取号':'暂停取号');}
-function showNetDown(){
- netDown=true;ST=Object.assign({},ST,{__net:false});
- pillState('fail');netTip('网络已断开 · 界面与登录状态已本地保留');setPill();
-}
-function hideNetDown(){netDown=false;netTip('');pillState('ok');}
-/* 只做一次验证，返回成败；不在这里改画面 */
-async function bootSilent(){const cache=loadMe();if(cache&&!ME)ME=cache;
- try{const j=await call('/status');ST=Object.assign({},ST,j,{__net:1});
-  const srv=(j&&j.auth&&j.auth.user)?j.auth:null;
-  if(!srv){if(ME){ME=null;saveMe();BOARD.can=false;BOARD.stale=true;render();}return true;}
-  const same=ME&&ME.user===srv.user&&ME.level===srv.level&&ME.isRoot===srv.isRoot&&ME.disabled===srv.disabled&&(ME.ver||1)===(srv.ver||1)&&Number(ME.avatarAt||0)===Number(srv.avatarAt||0);
-  if(!same){ME=srv;saveMe();BOARD.stale=true;render();}
-  return true;
- }catch(e){return false;}}
-/* 基线 5s 验证一次；连续 2 次失败才切换画面。
-   第 1 次失败：3s 后立刻复核；确认断网后：8s 间隔持续探测；恢复成功即回到 5s。 */
-async function verifyOnce(){
- const ok=await bootSilent();
- if(ok){
-  const wasDown=netDown;netFail=0;
-  if(wasDown)hideNetDown();
-  await refresh();await checkSignals();
-  if(wasDown){render();return true;}
-  if(ME&&!ME.disabled&&!$('#mask')){
-   if(tab==='take')render();
-   else if(tab==='admin'&&ME.level>=2)loadAdmin();
+/* ---------------- 分发 ---------------- */
+function match(m, u) {
+  let raw = String(u || '/').split('?')[0];
+  /* 托管平台有的剥 /api、有的不剥，两种都接住 */
+  if (raw.indexOf('/api/') === 0) raw = raw.slice(4);
+  const path0 = raw;
+  for (const k of Object.keys(R)) {
+    const i = k.indexOf(' ');
+    if (k.slice(0, i) !== m) continue;
+    const t = k.slice(i + 1);
+    if (t === path0) return { h: R[k], p: {} };
   }
-  return true;
- }
- netFail++;
- if(netFail>=2&&!netDown)showNetDown();
- return false;
-}
-function nextDelay(ok){return ok?T_NORMAL:(netFail===1?T_RECHECK:T_DOWN);}
-async function loop(){
- let ok=false;try{ok=await verifyOnce();}catch(e){}
- loopTimer=setTimeout(loop,nextDelay(ok));
-}
-/* 绘制：只有目标 HTML 真正变化才重建 #app。
-   轮询每 5 秒回来一次也不再整页重放 cardIn 入场动画，
-   焦点、滚动位置、退出按钮的 3 秒计时态都不会被冲掉。 */
-/* ===== 局部绘制：逐节点比对，只改真正变化的部分 =====
-   不整块 innerHTML 重建 → 卡片入场动画不重放、焦点/滚动/高光态全保留。*/
-let drawnHTML='';
-function syncAttrs(x,y){
- const clsOf=e=>(e.getAttribute('class')||'').split(/\s+/).filter(Boolean);
- for(const at of [...x.attributes])if(!y.hasAttribute(at.name))x.removeAttribute(at.name);
- for(const at of [...y.attributes]){
-  if(at.name==='class'){
-   const want=clsOf(y);                       /* 以目标类名为准，不再只增不减 */
-   for(const c of clsOf(x))if((c==='armed'||c==='fading')&&!want.includes(c))want.push(c);
-   if(clsOf(x).join(' ')!==want.join(' '))x.setAttribute('class',want.join(' '));
-  }else if(at.name==='value'&&x.tagName==='INPUT'&&document.activeElement===x){/* 不打断输入 */}
-  else if(x.getAttribute(at.name)!==at.value)x.setAttribute(at.name,at.value);
- }
-}
-function syncChildren(a,b){
- const ac=[...a.childNodes],bc=[...b.childNodes],n=Math.max(ac.length,bc.length);
- for(let i=0;i<n;i++){
-  const x=ac[i],y=bc[i];
-  if(!y){if(x)a.removeChild(x);continue;}
-  if(!x){a.appendChild(y.cloneNode(true));continue;}
-  if(x.nodeType!==y.nodeType){a.replaceChild(y.cloneNode(true),x);continue;}
-  if(x.nodeType===3){if(x.nodeValue!==y.nodeValue)x.nodeValue=y.nodeValue;continue;}
-  if(x.nodeType!==1)continue;
-  if(x.tagName!==y.tagName){a.replaceChild(y.cloneNode(true),x);continue;}
-  syncAttrs(x,y);
-  if(x.dataset.dyn!==undefined)continue;  /* 动态区由 loadAdmin 独占，tab 比对不碰它 */
-  syncChildren(x,y);
- }
-}
-function patchDOM(root,html){
- const tmp=document.createElement('div');tmp.innerHTML=html;
- syncChildren(root,tmp);
-}
-function paint(html,after){
- const app=$('#app');
- const v=page+':'+tab+':'+sub;
- if(paintedView!==v){          /* 换页：整块重建，绝不复用上一页节点 */
-  paintedView=v;adminSeq++;drawnHTML='';adminDrawn='';
-  app.innerHTML=html;
-  app.dataset.drawn='1';drawnHTML=html;
-  if(after)after();
- }else if(drawnHTML!==html||app.dataset.drawn!=='1'){
-  const act=document.activeElement;
-  const typing=act&&app.contains(act)&&/^(INPUT|SELECT|TEXTAREA)$/.test(act.tagName);
-  if(!(app.dataset.drawn==='1'&&typing)){
-   patchDOM(app,html);
-   app.dataset.drawn='1';drawnHTML=html;
-   if(after)after();
+  /* 按用户名寻址的头像文件：/avatar/<user>.png（后来上传的直接覆盖同名） */
+  if (m === 'GET' && path0.indexOf('/avatar/') === 0 && /\.png$/i.test(path0)) {
+    return { h: R['GET /avatar/:file'], p: { file: path0.slice('/avatar/'.length) } };
   }
- }
- renderBar();if(!barAnimating)snapBar();
+  return null;
 }
-async function render(){
- setPill();
- alignFixed();
- document.body.classList.toggle('withbar',page==='app');
- document.body.classList.toggle('home',page==='home');
- const isHome=(page==='home');
- const ht=$('#hometop'),ah=$('#ahd');
- if(ht)ht.style.display=isHome?'flex':'none';
- if(ah)ah.style.display=isHome?'none':'flex';
- if(isHome)fillHomeInfo();
- if(page==='home'){paint(viewHome(),bindHome);return;}
- if(page==='auth'){paint(viewAuth(),bindAuth);return;}
- if(ME&&ME.disabled){paint('<div class="card"><div class="msg e">账号已被禁用，请联系管理员</div></div>');return;}
- if(sub==='auth'&&tab==='me'){paint(viewAuth(),bindAuth);return;}
- if(sub==='detail'&&tab==='me'){
-  if(!ME||ME.level<1){sub='';toast('请先登录','w');paint(viewMe(),bind);}
-  else paint(viewDetail(),bind);
-  return;
- }
- if(tab==='admin'&&ME&&ME.level>=2){paint(viewAdmin(),()=>{bind();loadAdmin();if(!AVADMIN.ready)loadAvatarAdmin();});return;}
- if(tab==='board'){
-  if(BOARD.stale||!BOARD.ready){BOARD.stale=false;loadBoard();}
-  paint(sub==='btxt'?viewBText():viewBoard(),bind);return;
- }
- paint(tab==='take'?viewTake():viewMe(),bind);
+async function handle(req, res) {
+  try {
+    await avSweep();
+    const r = match(String(req.method || 'GET').toUpperCase(), req.url || '/');
+    if (!r) return send(res, 404, { err: '接口不存在' });
+    await r.h(req, res, r.p);
+  } catch (e) {
+    if (res.headersSent || res.writableEnded) return;
+    if (e instanceof HttpError) return send(res, e.status, { err: e.message });
+    console.error('[ERR]', req.method, req.url, e);
+    return send(res, 500, { err: '服务器错误', msg: String(e && e.message || e), ver: VER });
+  }
 }
-$('#homeBtn').onclick=()=>{closeSide();page='home';render();};
-window.addEventListener('resize',alignFixed);
-(async()=>{
- loadCaps();
- avatarBoot();   /* 每次进入 APP 请求一次头像并缓存 */
- loadUpdateTxt();
- const ok=await verifyOnce();avatarBoot();   /* ME 由 /status 重建后补一次 */render();
- loopTimer=setTimeout(loop,nextDelay(ok));
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){clearTimeout(loopTimer);avatarBoot();loop();}});})();
-</script></body></html>
+module.exports = (req, res) => handle(req, res);
