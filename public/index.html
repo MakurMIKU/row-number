@@ -157,11 +157,24 @@ input[type=range]::-moz-range-thumb{width:17px;height:17px;border-radius:50%;bac
 .fb i{font-style:normal;font-size:19px;line-height:1;transition:transform .25s var(--ease)}
 .fb.a{color:var(--priL)}.fb.a i{transform:translateY(-2px) scale(1.12)}
 .fb:active i{transform:scale(.9)}
-.mask{position:fixed;inset:0;z-index:50;background:rgba(4,9,10,.7);display:flex;align-items:center;justify-content:center;padding:18px;animation:fade .2s ease both}
+.mask{position:fixed;inset:0;z-index:50;background:rgba(3,10,11,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+ display:flex;align-items:center;justify-content:center;padding:18px;animation:maskIn .22s var(--ease) both}
+.mask.closing{animation:maskOut .18s var(--ease) both}
+@keyframes maskIn{from{opacity:0}to{opacity:1}}
+@keyframes maskOut{from{opacity:1}to{opacity:0}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
-.dlg{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;width:100%;max-width:420px;max-height:86vh;overflow:auto;animation:dlgIn .26s var(--ease) both}
-@keyframes dlgIn{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
-.dlg h3{font-size:16px;margin-bottom:6px}
+.dlg{position:relative;background:linear-gradient(160deg,rgba(22,40,43,.98),var(--card) 44%);
+ border:1px solid rgba(57,197,187,.28);border-radius:20px;padding:22px 20px 20px;width:100%;
+ max-width:420px;max-height:86vh;overflow:auto;
+ box-shadow:0 24px 70px rgba(0,0,0,.62),inset 0 1px 0 rgba(255,255,255,.06);
+ animation:dlgIn .34s var(--ease) both;will-change:transform,opacity}
+.dlg::before{content:'';position:absolute;top:0;left:22px;right:22px;height:2px;border-radius:0 0 2px 2px;
+ background:linear-gradient(90deg,transparent,var(--pri),var(--priL),transparent);opacity:.85;pointer-events:none}
+.mask.closing .dlg{animation:dlgOut .18s var(--ease) both}
+@keyframes dlgIn{from{opacity:0;transform:translateY(18px) scale(.955)}to{opacity:1;transform:none}}
+@keyframes dlgOut{from{opacity:1;transform:none}to{opacity:0;transform:translateY(8px) scale(.98)}}
+.dlg h3{font-size:16.5px;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--line);
+ display:flex;align-items:center;gap:8px}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px}
 @keyframes sp{to{transform:rotate(360deg)}}
 @keyframes mkflash{0%,100%{opacity:0}45%{opacity:.9}}
@@ -203,7 +216,7 @@ input[type=range]::-moz-range-thumb{width:17px;height:17px;border-radius:50%;bac
  border-left:1px solid var(--line);box-shadow:-14px 0 40px rgba(0,0,0,.45);
  /* 贴内容列右缘后，按自身宽度推出即可，不混用视口坐标 */
  transform:translateX(calc(100% + 24px));visibility:hidden;pointer-events:none;
- transition:transform .38s cubic-bezier(.4,0,.2,1),visibility .38s;
+ transition:transform .38s var(--ease),visibility .38s;
  padding:calc(env(safe-area-inset-top) + 20px) 12px calc(env(safe-area-inset-bottom) + 20px);
  display:flex;flex-direction:column;gap:10px}
 #side.on{transform:none;visibility:visible;pointer-events:auto}
@@ -373,9 +386,11 @@ textarea.bedit:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(57,197,18
 .logo{display:flex;align-items:center}
 .zload{animation:none}
 .zloadbox{display:flex;flex-direction:column;gap:7px;align-items:center;justify-content:center;
- min-height:76px;color:var(--sub);font-size:12px;letter-spacing:1px;width:100%}
+ min-height:76px;color:var(--sub);font-size:12px;letter-spacing:1px;width:100%;
+ animation:zloadIn .26s var(--ease) both}
+@keyframes zloadIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
 .zloadbox b{color:var(--txt);font-size:14px;font-weight:700;letter-spacing:.5px}
-.zloadbox span{animation:zloadText 1.4s ease-in-out infinite}
+.zloadbox span{animation:zloadText 1.4s var(--ease) infinite}
 @keyframes zloadText{0%,100%{opacity:.4}50%{opacity:1}}
 .zload::after{top:auto;bottom:14px;height:3px;margin-top:0}
 .brule{width:27px;height:27px;flex:none;margin-left:auto;padding:0;border-radius:50%;
@@ -571,8 +586,13 @@ function toast(m,t,ms){
 }
 function fmt(ts){if(!ts)return'';const d=new Date(ts),p=n=>String(n).padStart(2,'0');return`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;}
 function copy(t){navigator.clipboard?.writeText(t).then(()=>toast('已复制')).catch(()=>toast('复制失败，请长按选中','w'));}
-function closeModal(){$('#modal').innerHTML='';}
-function modal(html){$('#modal').innerHTML=`<div class="mask" id="mask"><div class="dlg">${html}</div></div>`;
+let modalCloseT=0;
+function closeModal(){clearTimeout(modalCloseT);const box=$('#modal'),m=$('#mask');
+ if(!m){box.innerHTML='';return;}
+ if(m.classList.contains('closing'))return;
+ m.classList.add('closing');
+ modalCloseT=setTimeout(()=>{if(box.querySelector('#mask')===m)box.innerHTML='';},190);}
+function modal(html){clearTimeout(modalCloseT);$('#modal').innerHTML=`<div class="mask" id="mask"><div class="dlg">${html}</div></div>`;
  $('#mask').onclick=e=>{if(e.target.id==='mask')closeModal();};}
 function confirmBox(title,text,fn,danger){
  modal(`<h3>${esc(title)}</h3><div class="muted" style="margin:8px 0 4px">${text}</div>
@@ -1935,10 +1955,13 @@ function snapBar(){
 }
 async function glide(from,to){
  const ind=$('#fbind');if(!ind)return;
+ ind.style.willChange='transform';
  let cur=from;const step=to>from?1:-1;
+ /* 起手先落一帧，避免 transform 从 none 直接跳到首站 */
+ await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
  while(cur!==to){
   await new Promise(r=>{
-   ind.style.transition='transform .26s cubic-bezier(.4,0,.2,1)';
+   ind.style.transition='transform .26s var(--ease)';
    ind.style.transform=`translateX(${(cur+step)*100}%)`;
    setTimeout(r,275);
   });
