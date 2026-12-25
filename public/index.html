@@ -9,7 +9,7 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 :root{--cw:100vw;--cl:0px;--sideL:61.8%;--sideW:38.2%;--bg:#0a1113;--card:#101c1f;--card2:#16282b;--line:#213c3e;--txt:#eaf7f6;--sub:#89a8a8;--pri:#39C5BB;--pri2:#209C94;--priL:#7fe6dc;--ok:#25c281;--warn:#ffb43d;--bad:#ff5a6e;--gold:#ffd166;--ease:cubic-bezier(.4,0,.2,1)}
-body{background:var(--bg);color:var(--txt);font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;padding:env(safe-area-inset-top) 14px calc(env(safe-area-inset-bottom) + 16px);max-width:var(--fw,720px);margin:0 auto;min-height:100vh;transition:padding .3s var(--ease)}
+body{overflow-x:hidden;background:var(--bg);color:var(--txt);font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;padding:env(safe-area-inset-top) 14px calc(env(safe-area-inset-bottom) + 16px);max-width:var(--fw,720px);margin:0 auto;min-height:100vh;transition:padding .3s var(--ease)}
 body.withbar{padding-bottom:calc(env(safe-area-inset-bottom) + 78px)}
 body.netoff{padding-top:calc(env(safe-area-inset-top) + 32px)}
 body.home:after{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
@@ -49,7 +49,7 @@ body:before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;back
 .pill b{width:7px;height:7px;border-radius:50%;background:var(--sub);display:block}
 .pill.on{border-color:rgba(37,194,129,.4);background:rgba(37,194,129,.1);color:#7cf3bf}.pill.on b{background:var(--ok)}
 .pill.off{border-color:rgba(255,90,110,.4);background:rgba(255,90,110,.1);color:#ff98a6}.pill.off b{background:var(--bad)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px;position:relative;z-index:1;animation:cardIn .28s var(--ease) both}
+.card{position:relative;isolation:isolate;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px;position:relative;z-index:1;animation:cardIn .28s var(--ease) both}
 @keyframes cardIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
 .card.hi{background:linear-gradient(165deg,#123033,#101b1e);border-color:#22504f}
 .card.big{padding:14px}
@@ -197,14 +197,16 @@ input[type=range]::-moz-range-thumb{width:17px;height:17px;border-radius:50%;bac
 @keyframes gearKick{from{transform:rotate(-32deg) scale(.9)}to{transform:rotate(0) scale(1)}}
 @keyframes gearSpin{to{transform:rotate(360deg)}}
 /* 右状态栏：右:左 = 0.382:0.618，按内容区宽度换算 */
-#sideDim{position:fixed;inset:0;z-index:19;background:rgba(4,9,10,.42);opacity:0;pointer-events:none;transition:opacity .38s var(--ease)}
+#sideDim{position:fixed;top:0;bottom:0;left:var(--cl,0px);width:var(--cw,100%);z-index:19;background:rgba(4,9,10,.42);opacity:0;pointer-events:none;transition:opacity .38s var(--ease)}
 #sideDim.on{opacity:1;pointer-events:auto}
 #side{position:fixed;top:0;bottom:0;left:var(--sideL,61.8%);width:var(--sideW,38.2%);z-index:20;background:var(--card);
  border-left:1px solid var(--line);box-shadow:-14px 0 40px rgba(0,0,0,.45);
- transform:translateX(105%);transition:transform .38s cubic-bezier(.4,0,.2,1);
+ /* 收起用与 left 同一坐标系的 px 位移；zoom 下百分比基准(自身宽)会与 left 的布局视口坐标打架 */
+ transform:translateX(var(--sideHide,120vw));visibility:hidden;pointer-events:none;
+ transition:transform .38s cubic-bezier(.4,0,.2,1),visibility .38s;
  padding:calc(env(safe-area-inset-top) + 20px) 12px calc(env(safe-area-inset-bottom) + 20px);
  display:flex;flex-direction:column;gap:10px}
-#side.on{transform:none}
+#side.on{transform:none;visibility:visible;pointer-events:auto}
 .srow{display:flex;flex-direction:column;gap:4px;padding:11px 2px;border-bottom:1px solid var(--line)}
 .srow span{font-size:11px;color:var(--sub)}
 .srow b{font-size:13px;word-break:break-all}
@@ -349,6 +351,10 @@ textarea.bedit:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(57,197,18
 .avops{display:flex;gap:8px;margin-top:10px}
 
 
+/* zoom 缩放下的层隔离：absolute 装饰不得跨分区外溢 */
+#app{overflow-x:clip}
+.card{position:relative;isolation:isolate}
+.morb,.hdMBall{contain:paint}
 /* ===== 2.21.59 UI：球形流光 M / 加载骨架 / 公告色板 ===== */
 @property --hdAng{syntax:'<angle>';initial-value:0deg;inherits:false}
 .hdMBall{width:30px;height:30px;flex:none;display:inline-flex;align-items:center;justify-content:center;
@@ -620,7 +626,7 @@ function fontWDlg(){
  $('#cYes').onclick=()=>{
   const n=Number(inp.value.replace(/\D/g,'')||FONT_DEF);
   if(n<FONT_MIN||n>FONT_MAX){toast('需在 '+FONT_MIN+'-'+FONT_MAX+' px 之间','e');return;}
-  fontW=n;saveFontW();applyFontScale();closeModal();render();toast('字体已按比例缩放至 '+fontW+'px');
+  fontW=n;saveFontW();applyFontScale();alignFixed();closeModal();render();toast('字体已按比例缩放至 '+fontW+'px');
  };
 }
 /* ===== 当前状态码：包含本端所有「有选项」的改动值 =====
@@ -648,7 +654,7 @@ function stateApply(o){
  const num=(v,d,lo,hi)=>{const n=Number(v);return isFinite(n)?Math.max(lo,Math.min(hi,n)):d;};
  vol=num(o.vol,60,0,100);vibOn=o.vib!==0;flashOn=o.flash!==0;
  armFade=Math.round(num(o.arm,150,0,1000));fontW=Math.round(num(o.font,FONT_DEF,FONT_MIN,FONT_MAX));
- savePref();saveFontW();applyFontScale();applyArmFade();
+ savePref();saveFontW();applyFontScale();alignFixed();applyArmFade();
  if(typeof FLT!=='undefined'&&o.flt&&typeof o.flt==='object'){
   const F=Object.assign({},FLT_DEF);
   const dd={alpha:[0,100],r:[10,500],idle:[0,10000],fade:[0,1000]};
@@ -1943,11 +1949,15 @@ async function glide(from,to){
 /* 内容区宽度换算：fixed 层与 720px 内容列对齐 */
 let ORB={ax:104,ay:46};
 function alignFixed(){
- const vw=window.innerWidth||document.documentElement.clientWidth||360;
+ /* 统一用布局视口 clientWidth：与 zoom 后的 CSS px 同一坐标系，不混用 innerWidth */
+ const vw=document.documentElement.clientWidth||window.innerWidth||360;
  const fs=(typeof fontScale==='function')?fontScale():1;
- const cw=Math.min(vw,720/fs),cl=Math.max(0,(vw-cw)/2),r=document.documentElement.style;
+ const cw=Math.max(1,Math.min(vw,720/fs)),cl=Math.max(0,(vw-cw)/2),r=document.documentElement.style;
+ const sideL=cl+cw*.618,sideW=cw*.382;
  r.setProperty('--cw',cw+'px');r.setProperty('--cl',cl+'px');
- r.setProperty('--sideL',(cl+cw*.618)+'px');r.setProperty('--sideW',(cw*.382)+'px');
+ r.setProperty('--sideL',sideL+'px');r.setProperty('--sideW',sideW+'px');
+ /* 收起位移与 left 同为 px：整块推出布局视口右缘，zoom 怎么变都不会露半屏 */
+ r.setProperty('--sideHide',(vw-sideL+sideW+40)+'px');
  ORB.ax=Math.min(104,Math.max(60,(cw-28)/2-52));
  if(page==='home')layoutBalls();
 }
