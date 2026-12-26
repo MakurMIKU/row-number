@@ -53,9 +53,21 @@
       "note": "随语言更新同一条通知 ID 的前两行，编码行不动"
     },
     "saveDownload": {
-      "maxKB": 1024,
-      "dir": "0/Download/",
-      "note": "导出数据包到公共下载目录并回显路径"
+      "path": "0/MaMkManager/SolidData/",
+      "maxKB": 4096,
+      "ack": true
+    },
+    "pickFolder": {
+      "root": "0/MaMkManager",
+      "sub": "SolidData",
+      "persist": true
+    },
+    "solidList": {
+      "path": "0/MaMkManager/SolidData/",
+      "maxFiles": 200
+    },
+    "solidRead": {
+      "maxKB": 4096
     }
   },
   "features": {
@@ -340,8 +352,8 @@
       }
     },
     "variant": {
-      "sharedVersion": "2.21.148",
-      "sharedCode": 172,
+      "sharedVersion": "2.21.149",
+      "sharedCode": 173,
       "full": {
         "label": "控制台/取号工具",
         "modules": [
@@ -355,7 +367,7 @@
           "queue"
         ]
       },
-      "note": "两包共用同一 versionName 与 versionCode(序列号 172)，native.sig 同源；更新清单按变体取包"
+      "note": "两包共用同一 versionName 与 versionCode(序列号 173)，native.sig 同源；更新清单按变体取包"
     },
     "modules": {
       "enabled": true,
@@ -493,7 +505,7 @@
         "reserved": true,
         "note": "解压应用执行体，换平台时启用"
       },
-      "note": "数据包=用户数据（含全部动态数据），单个 .ini 多段组织；[读取规则] 的 Details 直链指向仓库解码文件，未来换解码方式改仓库即可",
+      "note": "数据包=用户数据（含全部动态数据），单个 .ini 多段组织；落 0/MaMkManager/SolidData/；[读取规则] 的 Details 直链指向仓库解码文件",
       "allDynamic": true,
       "encryption": {
         "algorithm": "aes-256-gcm",
@@ -504,12 +516,14 @@
         "writeFile": true,
         "dir": "0/Download/",
         "echoPath": true,
-        "note": "真生成单个 .ini 落公共 Download；[读取规则] 写解码直链与 Pull code",
+        "note": "真生成单个 .ini；APP 内经 saveDownload 写入已授权的 SolidData，只有原生回执 ok 才显示路径",
         "primitive": "saveDownload",
         "file": "ini",
         "echoEntries": true,
         "echoIniStats": true,
-        "echoSections": true
+        "echoSections": true,
+        "path": "0/MaMkManager/SolidData/",
+        "ack": true
       },
       "import": {
         "picker": "system-file-picker",
@@ -540,7 +554,8 @@
         "limitKB": 64,
         "timeoutMs": 8000,
         "note": "出站请求，不新增入站公网路径；只解析字段声明，不执行任意代码"
-      }
+      },
+      "storage": "0/MaMkManager/SolidData/"
     },
     "reserved": [
       {
@@ -574,6 +589,20 @@
       "scope": "node-function",
       "note": "C 方案：函数位按 app.js 修改时间重新加载模块；覆盖文件即刻生效，不依赖平台重新部署/进程重启",
       "publicPathsAdded": 0
+    },
+    "folderGrant": {
+      "enabled": true,
+      "root": "0/MaMkManager",
+      "solid": "0/MaMkManager/SolidData/",
+      "primitive": "pickFolder",
+      "mechanism": "ACTION_OPEN_DOCUMENT_TREE + takePersistableUriPermission",
+      "zh": "存储访问框架 · 目录持久授权",
+      "what": "系统自带选目录界面选一次 0/MaMkManager，取持久 URI；重启/升级不丢，以后新模块/新资源/新数据包都写进 SolidData",
+      "list": "solidList",
+      "read": "solidRead",
+      "write": "saveDownload",
+      "note": "不用 MANAGE_EXTERNAL_STORAGE（管理所有文件），manifest 不新增权限声明；卸载或清数据后需重选",
+      "boundary": "授权必须用户手动选一次；与 MediaStore.Downloads 不互通"
     }
   }
 }
