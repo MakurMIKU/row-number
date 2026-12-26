@@ -1,5 +1,5 @@
 version=2.21.149
-url=https://raw.githubusercontent.com/MakurMIKU/row-number/main/QH_full.apk
+url=https://raw.githubusercontent.com/MakurMIKU/row-number/main/QH.apk
 apkSha256=3a3866126d842d705cfa56380478831da214c1cfe4521f638dcb52ad1237a72e
 apkSize=537692
 minVersion=2.21.149
