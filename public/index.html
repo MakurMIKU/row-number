@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="UTF-8"><script>window.__APP_VER="2.21.132";</script>
+<html lang="zh-CN"><head><meta charset="UTF-8"><script>window.__APP_VER="2.21.144";</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>取号排队</title>
 <meta name="theme-color" content="#0a1113">
@@ -659,7 +659,7 @@ function stateTs(){try{const v=Number(localStorage.getItem('mkq_state_ts'));retu
 function touchState(){try{const t=Math.max(Date.now(),stateTs()+1);localStorage.setItem('mkq_state_ts',String(t));}catch(e){}}
 function setStateTs(t){try{localStorage.setItem('mkq_state_ts',String(Math.max(0,Number(t)||0)));}catch(e){}}
 function stateSyncOn(){const f=caps().features&&caps().features.stateSync;return !f||f.enabled!==false;}
-/* ===== 状态码云同步：按 namespace 分别裁决（2.21.132）=====
+/* ===== 状态码云同步：按 namespace 分别裁决（2.21.144）=====
    不让一份旧 ts 整份盖掉别的模块设置；ts 相同不动；断网静默。 */
 async function syncStateCloud(){
  if(!stateSyncOn())return;
@@ -1416,13 +1416,14 @@ async function syncByFp(){
  const n=(c.order||[]).length,L=Number(c.len)||5;
  const valid=n>0&&t.length===n*L&&/^[A-Z0-9]+$/.test(t);
  const seg=(x,i)=>x.length===n*L?x.slice(i*L,i*L+L):'';
- const loc=fpLocal();VIEW.dirty={};
+ const loc=fpLocal();VIEW.dirty={};const segDirty={};
  (c.order||[]).forEach((o,i)=>{
-  const k=o.seg==='users'?'users':o.seg==='board'?'board':o.seg==='keys'?'keys':o.seg==='avatars'?'avatars':'status';
+  const key=o.viewKey||o.seg, changed=!!(VIEW.dirty[key]||(!valid||seg(t,i)!==seg(loc,i)));
+  VIEW.dirty[key]=changed;segDirty[o.seg]=changed;
   /* 段相同必须显式置 false：留 undefined 会被 viewDirty 当成脏而真拉 */
-  VIEW.dirty[k]=!!(VIEW.dirty[k]||(!valid||seg(t,i)!==seg(loc,i)));
  });
  /* 本地副本整份对齐，否则下次比对会串位；格式不合法按「全段变」全量真拉 */
+ try{localStorage.setItem('mkq_fp_segdirty',JSON.stringify(segDirty));}catch(e){}
  if(valid)try{localStorage.setItem(fpKey(),t);}catch(e){}
 }
 /* 本端写操作后重新对齐指纹，下一次读取立刻真拉，不用等服务端推 */
@@ -2210,7 +2211,7 @@ window.__hostPickUpdate=function(mf){
 };
 </script>
 <script>
-/* ===== 全局 i18n 运行时 2.21.132 =====
+/* ===== 全局 i18n 运行时 2.21.144 =====
    中文 → 5 语言（zh / en / ja / ko / ru）最长匹配替换，覆盖主体全部文本；
    原始文本存在 WeakMap，切回中文还原；MutationObserver 扛住 paint() 重绘。 */
 (function () {
@@ -2334,6 +2335,621 @@ window.__hostPickUpdate=function(mf){
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
+})();
+
+</script>
+<script>window.__HOST_VARIANT='web';</script><script>
+/* ===== 宿主层 2.21.144（页面内模块，直接进取号） =====
+   控制台（仅 root）：主页=三分区全文件树+添加/排查+导出/导入+Terminal 入口；
+   编辑页与 Terminal 页各自独立成页，同款版式；Terminal 带「复制日志（输入+输出）」；
+   导出落 0/Download/ 并回显路径，导入弹窗拉系统文件选择器；
+   排查比内容哈希、新轮清场、无差异也出、逐行增量。 */
+(function () {
+  'use strict';
+  var HOST_VER = '2.21.144';
+  var VARIANT = window.__HOST_VARIANT || 'full';
+  var IS_WEB = VARIANT === 'web';
+  if (VARIANT === 'queue') return;   /* 只有取号排队的包不挂宿主层 */
+
+  /* ---------------- 语言包 ---------------- */
+  var LANGS = [{ id: 'zh', name: '中文' }, { id: 'en', name: 'English' },
+    { id: 'ja', name: '日本語' }, { id: 'ko', name: '한국어' },
+    { id: 'ru', name: 'Русский язык' }];
+  var ZH = {
+    'mod.queue': '取号排队', 'mod.console': '控制台',
+    'common.add': '添加', 'common.check': '排查', 'common.cancel': '取消',
+    'common.close': '关闭', 'common.name': '名称', 'common.empty': '名称不能为空',
+    'common.saved': '已添加并推送', 'common.diff': '排查完成',
+    'common.noDiff': '无需覆盖', 'common.needCover': '需覆盖',
+    'common.rootOnly': '仅 root 显示', 'common.back': '返回', 'common.open': '查看',
+    'console.web': '网页版文件', 'console.app': '应用端文件', 'console.data': '数据文件',
+    'console.title': '控制台 · 内部分区',
+    'data.export': '导出数据包', 'data.import': '导入数据包',
+    'data.manifest': '数据包清单', 'data.ts': '按 ts 裁决',
+    'data.packOk': '数据包已生成', 'data.importOk': '导入完成（按 ts 逐条裁决）',
+    'lang.title': '语言', 'set.language': '我的-设置-语言',
+    'notify.title': '取号排队', 'notify.running': 'M-LDS正在运行中',
+    'reserved.title': '预留接口'
+  };
+  var EN = {
+    'mod.queue': 'Ticket Queue', 'mod.console': 'Console',
+    'common.add': 'Add', 'common.check': 'Inspect', 'common.cancel': 'Cancel',
+    'common.close': 'Close', 'common.name': 'Name', 'common.empty': 'Name required',
+    'common.saved': 'Added and pushed', 'common.diff': 'Inspect done',
+    'common.noDiff': 'No override', 'common.needCover': 'Override needed',
+    'common.rootOnly': 'Root only', 'common.back': 'Back', 'common.open': 'Open',
+    'console.web': 'Web-side files', 'console.app': 'App-side files', 'console.data': 'Data files',
+    'console.title': 'Console · sections',
+    'data.export': 'Export pack', 'data.import': 'Import pack',
+    'data.manifest': 'Pack manifest', 'data.ts': 'ts arbitration',
+    'data.packOk': 'Pack created', 'data.importOk': 'Import done (per-item ts)',
+    'lang.title': 'Language', 'set.language': 'Me-Settings-Language',
+    'notify.title': 'Ticket Queue', 'notify.running': 'M-LDS is running',
+    'reserved.title': 'Reserved'
+  };
+  var JA = {
+    'mod.queue': '番号待ち', 'mod.console': 'コンソール',
+    'common.add': '追加', 'common.check': '点検', 'common.cancel': 'キャンセル',
+    'common.close': '閉じる', 'common.name': '名前', 'common.empty': '名前を入力',
+    'common.saved': '追加して反映', 'common.diff': '点検完了',
+    'common.noDiff': '上書き不要', 'common.needCover': '上書き必要',
+    'common.rootOnly': 'root のみ', 'common.back': '戻る', 'common.open': '開く',
+    'console.web': 'ウェブ側ファイル', 'console.app': 'アプリ側ファイル', 'console.data': 'データファイル',
+    'console.title': 'コンソール · 内部区分',
+    'data.export': '書き出し', 'data.import': '読み込み',
+    'data.manifest': 'パック manifest', 'data.ts': 'ts で判定',
+    'data.packOk': 'パック作成', 'data.importOk': '読み込み完了（ts 逐条）',
+    'lang.title': '言語', 'set.language': 'マイ・設定・言語',
+    'notify.title': '番号待ち', 'notify.running': 'M-LDS 稼働中', 'reserved.title': '予約'
+  };
+  var KO = {
+    'mod.queue': '번호표 대기', 'mod.console': '콘솔',
+    'common.add': '추가', 'common.check': '점검', 'common.cancel': '취소',
+    'common.close': '닫기', 'common.name': '이름', 'common.empty': '이름을 입력',
+    'common.saved': '추가하고 반영', 'common.diff': '점검 완료',
+    'common.noDiff': '덮어쓰기 불필요', 'common.needCover': '덮어쓰기 필요',
+    'common.rootOnly': 'root 전용', 'common.back': '뒤로', 'common.open': '열기',
+    'console.web': '웹 측 파일', 'console.app': '앱 측 파일', 'console.data': '데이터 파일',
+    'console.title': '콘솔 · 내부 구역',
+    'data.export': '내보내기', 'data.import': '가져오기',
+    'data.manifest': '팩 manifest', 'data.ts': 'ts 판정',
+    'data.packOk': '팩 생성', 'data.importOk': '가져오기 완료 (항목별 ts)',
+    'lang.title': '언어', 'set.language': '내-설정-언어',
+    'notify.title': '번호표 대기', 'notify.running': 'M-LDS 실행 중', 'reserved.title': '예약'
+  };
+  var RU = {
+    'mod.queue': 'Очередь номеров', 'mod.console': 'Консоль',
+    'common.add': 'Добавить', 'common.check': 'Проверка', 'common.cancel': 'Отмена',
+    'common.close': 'Закрыть', 'common.name': 'Название', 'common.empty': 'Введите название',
+    'common.saved': 'Добавлено', 'common.diff': 'Проверка завершена',
+    'common.noDiff': 'Перезапись не нужна', 'common.needCover': 'Нужна перезапись',
+    'common.rootOnly': 'Только root', 'common.back': 'Назад', 'common.open': 'Открыть',
+    'console.web': 'Файлы веб-стороны', 'console.app': 'Файлы приложения', 'console.data': 'Файлы данных',
+    'console.title': 'Консоль · разделы',
+    'data.export': 'Экспорт', 'data.import': 'Импорт',
+    'data.manifest': 'Манифест пакета', 'data.ts': 'Арбитраж по ts',
+    'data.packOk': 'Пакет создан', 'data.importOk': 'Импорт завершён (по ts)',
+    'lang.title': 'Язык', 'set.language': 'Моё-Настройки-Язык',
+    'notify.title': 'Очередь номеров', 'notify.running': 'M-LDS работает', 'reserved.title': 'Резерв'
+  };
+  var I18N = { zh: ZH, en: EN, ja: JA, ko: KO, ru: RU };
+  var EX = {
+    zh: { 'console.terminal': 'Terminal', 'console.output': '输出', 'console.input': '输入行',
+      'console.send': '发送', 'console.edit': '编辑', 'console.save': '保存', 'console.saved': '已保存',
+      'console.sideWeb': '网页端', 'console.sideApp': '应用端', 'console.sideData': '数据文件',
+      'console.noFile': '点文件进入编辑页', 'console.pendingPack': '已标记待打包',
+      'console.runHint': '运行代码请在 Terminal 输入命令', 'data.exportPath': '文件路径',
+      'data.importDone': '导入完成（按 ts 裁决）', 'data.pass': '口令',
+      'console.history': '命令历史', 'console.clear': '清屏', 'common.noDiffLabel': '无差异',
+      'console.copyLog': '复制日志', 'console.copied': '已复制（输入+输出）',
+      'console.readonly': '只读预览', 'console.pickFile': '选择文件',
+      'console.importHint': '在系统文件选择器里选数据包文件',
+      'console.termEntry': '进入 Terminal', 'console.treeHint': '全部文件：网页版 / 应用端 / 数据文件',
+      'console.savedNoBak': '已覆盖保存（不生成 .bak）' },
+    en: { 'console.terminal': 'Terminal', 'console.output': 'Output', 'console.input': 'Command',
+      'console.send': 'Send', 'console.edit': 'Edit', 'console.save': 'Save', 'console.saved': 'Saved',
+      'console.sideWeb': 'Web-side', 'console.sideApp': 'App-side', 'console.sideData': 'Data',
+      'console.noFile': 'Pick a file to open the editor', 'console.pendingPack': 'Marked for next build',
+      'console.runHint': 'Run code by typing a command in Terminal', 'data.exportPath': 'File path',
+      'data.importDone': 'Import done (by ts)', 'data.pass': 'Passphrase',
+      'console.history': 'History', 'console.clear': 'Clear', 'common.noDiffLabel': 'No difference',
+      'console.copyLog': 'Copy log', 'console.copied': 'Copied (input + output)',
+      'console.readonly': 'Read-only preview', 'console.pickFile': 'Choose file',
+      'console.importHint': 'Pick the pack in the system file picker',
+      'console.termEntry': 'Open Terminal', 'console.treeHint': 'All files: web / app / data',
+      'console.savedNoBak': 'Overwritten (no .bak)' },
+    ja: { 'console.terminal': 'Terminal', 'console.output': '出力', 'console.input': '入力行',
+      'console.send': '送信', 'console.edit': '編集', 'console.save': '保存', 'console.saved': '保存しました',
+      'console.sideWeb': 'ウェブ側', 'console.sideApp': 'アプリ側', 'console.sideData': 'データ',
+      'console.noFile': 'ファイルを選んで編集ページへ', 'console.pendingPack': '次回ビルドに登録',
+      'console.runHint': 'コード実行は Terminal にコマンドを入力', 'data.exportPath': 'ファイルパス',
+      'data.importDone': 'インポート完了（ts で判定）', 'data.pass': 'パスフレーズ',
+      'console.history': '履歴', 'console.clear': 'クリア', 'common.noDiffLabel': '差分なし',
+      'console.copyLog': 'ログをコピー', 'console.copied': 'コピー済み（入出力）',
+      'console.readonly': '読み取り専用', 'console.pickFile': 'ファイル選択',
+      'console.importHint': 'システムのファイル選択でパックを選ぶ',
+      'console.termEntry': 'Terminal を開く', 'console.treeHint': '全ファイル：ウェブ / アプリ / データ',
+      'console.savedNoBak': '上書き保存（.bak なし）' },
+    ko: { 'console.terminal': 'Terminal', 'console.output': '출력', 'console.input': '입력줄',
+      'console.send': '보내기', 'console.edit': '편집', 'console.save': '저장', 'console.saved': '저장됨',
+      'console.sideWeb': '웹 측', 'console.sideApp': '앱 측', 'console.sideData': '데이터',
+      'console.noFile': '파일을 선택해 편집 페이지로', 'console.pendingPack': '다음 빌드에 표시',
+      'console.runHint': '코드 실행은 Terminal 에 명령 입력', 'data.exportPath': '파일 경로',
+      'data.importDone': '가져오기 완료 (ts 기준)', 'data.pass': '암호',
+      'console.history': '명령 기록', 'console.clear': '지우기', 'common.noDiffLabel': '차이 없음',
+      'console.copyLog': '로그 복사', 'console.copied': '복사됨 (입력+출력)',
+      'console.readonly': '읽기 전용', 'console.pickFile': '파일 선택',
+      'console.importHint': '시스템 파일 선택기에서 팩을 선택',
+      'console.termEntry': 'Terminal 열기', 'console.treeHint': '전체 파일: 웹 / 앱 / 데이터',
+      'console.savedNoBak': '덮어쓰기 저장 (.bak 없음)' },
+    ru: { 'console.terminal': 'Terminal', 'console.output': 'Вывод', 'console.input': 'Команда',
+      'console.send': 'Отправить', 'console.edit': 'Правка', 'console.save': 'Сохранить', 'console.saved': 'Сохранено',
+      'console.sideWeb': 'Веб-сторона', 'console.sideApp': 'Приложение', 'console.sideData': 'Данные',
+      'console.noFile': 'Выберите файл для правки', 'console.pendingPack': 'В следующую сборку',
+      'console.runHint': 'Запуск кода — команда в Terminal', 'data.exportPath': 'Путь к файлу',
+      'data.importDone': 'Импорт завершён (по ts)', 'data.pass': 'Пароль',
+      'console.history': 'История', 'console.clear': 'Очистить', 'common.noDiffLabel': 'Без различий',
+      'console.copyLog': 'Копировать лог', 'console.copied': 'Скопировано (ввод + вывод)',
+      'console.readonly': 'Только чтение', 'console.pickFile': 'Выбрать файл',
+      'console.importHint': 'Выберите пакет в системном picker',
+      'console.termEntry': 'Открыть Terminal', 'console.treeHint': 'Все файлы: веб / приложение / данные',
+      'console.savedNoBak': 'Перезаписано (без .bak)' }
+  };
+  for (var exk in EX) Object.assign(I18N[exk] || {}, EX[exk]);
+
+  var lang = 'zh';
+  try { var lv = localStorage.getItem('mkq_lang'); if (lv && I18N[lv]) lang = lv; } catch (e) { }
+  function t(key, vars) {
+    var s = (I18N[lang] && I18N[lang][key]) || ZH[key] || key;
+    if (vars) for (var k in vars) s = s.split('${' + k + '}').join(String(vars[k]));
+    return s;
+  }
+  function gv(name, dflt) { try { return window.eval('typeof ' + name + '!=="undefined"?' + name + ':null') || dflt; } catch (e) { return dflt; } }
+  function setTab(x) { try { window.eval('tab=' + JSON.stringify(x) + ';sub="";'); } catch (e) { } }
+  function isRoot() { var m = gv('ME', null); return !!(m && (m.isRoot || m.level >= 3)); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  function toast(msg, ty) { try { if (typeof window.toast === 'function') window.toast(msg, ty); } catch (e) { } }
+  function modalBox(html) { try { if (typeof window.modal === 'function') { window.modal(html); return true; } } catch (e) { } return false; }
+  function closeBox() { try { if (typeof window.closeModal === 'function') window.closeModal(); } catch (e) { } }
+  function callAct(act, extra) {
+    try { if (typeof window.call === 'function')
+      return window.call('/app/sync', Object.assign({ action: act }, extra || {})); } catch (e) { }
+    return Promise.resolve(null);
+  }
+  function api(path, data) { try { if (typeof window.call === 'function') return window.call(path, data); } catch (e) { } return Promise.resolve(null); }
+  function nativeCall(name, args) {
+    try { if (window.MKQ && window.MKQ.genericCall) { window.MKQ.genericCall(name, JSON.stringify(args || {})); return true; } } catch (e) { }
+    return false;
+  }
+
+  /* ---------------- 全局语言：驱动 i18n_runtime.js ---------------- */
+  function setLang(id) {
+    if (!I18N[id]) return false;
+    lang = id;
+    try { localStorage.setItem('mkq_lang', id); } catch (e) { }
+    try { if (window.__mkqI18n && window.__mkqI18n.setLang) window.__mkqI18n.setLang(id); } catch (e) { }
+    /* 通知前两行跟语言；编码行 XX-XXX-XXXXX 不动 */
+    try {
+      var cap = window.caps && window.caps(), ka = (cap && cap.features && cap.features.keepAlive) || null;
+      var kv = ka && ka.i18n && ka.i18n[id];
+      if (window.MKQ && window.MKQ.genericCall) window.MKQ.genericCall('setNotifyText',
+        JSON.stringify({ title: kv ? kv.title : t('notify.title'), sub: kv ? kv.sub : t('notify.running') }));
+    } catch (e) { }
+    try { window.render(); } catch (e) { }
+    return true;
+  }
+  function langDlg() {
+    var ok = modalBox('<h3>' + esc(t('lang.title')) + '</h3>' +
+      '<div class="muted" style="margin:8px 0 4px">' + esc(t('set.language')) + '</div>' +
+      LANGS.map(l => '<button class="btn ' + (l.id === lang ? 'g' : 'ghost') +
+        '" data-lang="' + l.id + '" style="width:100%;margin:5px 0">' +
+        esc(l.name) + (l.id === lang ? ' ✓' : '') + '</button>').join(''));
+    if (!ok) return false;
+    document.querySelectorAll('[data-lang]').forEach(function (b) {
+      b.onclick = function () { setLang(b.getAttribute('data-lang')); closeBox(); };
+    });
+    return true;   /* 绝不再退回 prompt：WebView 默认不实现 onJsPrompt */
+  }
+  function ensureLangRow() {
+    if (IS_WEB) return;   /* 网页端已有自己的语言按钮与 i18n 运行时，不重复挂 */
+    var box = document.querySelector('#app .sbox');
+    if (!box || document.getElementById('mkqLangBtn')) return;
+    var row = document.createElement('div'); row.className = 'setrow';
+    row.innerHTML = '<span>' + esc(t('set.language')) + '</span><button class="numbox" id="mkqLangBtn">' + esc((LANGS.find(x => x.id === lang) || {}).name || '中文') + '</button>';
+    box.appendChild(row);
+    var b = document.getElementById('mkqLangBtn'); if (b) b.onclick = langDlg;
+  }
+  function hookI18nObserver() {
+    if (window.__hostI18nObs) return;
+    try {
+      window.__hostI18nObs = new MutationObserver(function () {
+        try { ensureLangRow(); } catch (e) { }
+      });
+      var app = document.getElementById('app');
+      if (app) window.__hostI18nObs.observe(app, { childList: true, subtree: true });
+    } catch (e) { }
+  }
+
+  /* ---------------- 控制台状态 ---------------- */
+  var SECTIONS = [{ id: 'web', key: 'console.web', side: 'console.sideWeb' },
+    { id: 'app', key: 'console.app', side: 'console.sideApp' },
+    { id: 'data', key: 'console.data', side: 'console.sideData' }];
+  var CON = { files: [], section: 'web', current: null, text: '', hash: '',
+    out: [], hist: [], diffTimers: [], page: 'home', readonly: false, side: '', src: '' };
+
+  function diffClear() {
+    for (var i = 0; i < CON.diffTimers.length; i++) clearTimeout(CON.diffTimers[i]);
+    CON.diffTimers = [];
+    var box = document.getElementById('hostDiff'); if (box) box.innerHTML = '';
+    try { localStorage.removeItem('mkq_host_diff_last'); } catch (e) { }
+    return true;
+  }
+  /* 排查：新轮清场、无差异也出、逐行增量 append；比内容哈希 */
+  function diffRun(section, rows) {
+    diffClear();
+    var box = document.getElementById('hostDiff'); if (!box) return { ok: false };
+    box.style.display = 'block';
+    var rr = rows || [{ name: section, kb: 0, hash: '', equal: true }];
+    var step = Math.min(160, Math.max(12, 2000 / Math.max(1, rr.length)));
+    rr.forEach(function (r, i) {
+      CON.diffTimers.push(setTimeout(function () {
+        var d = document.createElement('div'); d.className = 'subbox host-diff-line';
+        var changed = !r.equal;
+        var cmp = '#' + (r.prevHash || '无上轮') + ' → #' + (r.hash || '');
+        var tail = r.first ? ('首次基线 · ' + t('common.noDiff')) :
+          (changed ? (t('common.needCover') + ' · 差异 ' + Number(r.diffBytes || 0) + 'B') :
+            (t('common.noDiffLabel') + ' · ' + t('common.noDiff')));
+        d.textContent = r.name + ' · ' + (r.side || '') + ' · ' + Number(r.kb || 0).toFixed(1) +
+          'KB · ' + cmp + ' · ' + tail;
+        box.appendChild(d);
+      }, i * step));
+    });
+    CON.diffTimers.push(setTimeout(function () {
+      try { localStorage.setItem('mkq_host_diff_last', JSON.stringify({ section: section, at: Date.now() })); } catch (e) { }
+      toast(t('common.diff'));
+    }, rr.length * step));
+    return { ok: true, lines: rr.length, dynamic: true, cleared: true, byHash: true };
+  }
+
+  /* 段表变化由 syncByFp 写 mkq_fp_segdirty，控制台消费后清掉本地视图快照再真拉 */
+  function takeSegDirty(seg) {
+    try {
+      var o = JSON.parse(localStorage.getItem('mkq_fp_segdirty') || '{}');
+      var on = !!(o && o[seg]); if (on) { delete o[seg]; localStorage.setItem('mkq_fp_segdirty', JSON.stringify(o)); }
+      return on;
+    } catch (e) { return false; }
+  }
+  function loadFiles(sec) {
+    var dirty = takeSegDirty('console') || takeSegDirty('data');
+    if (dirty) { try { localStorage.removeItem('mkq_view_' + sec); localStorage.removeItem('mkq_view_'); } catch (e) { } }
+    return callAct('console.files', { section: sec || '' }).then(function (j) {
+      CON.files = (j && j.files) || [];
+      return CON.files;
+    });
+  }
+  /* 全文件树：每个文件都带归属与只读标记，点开统一进编辑页 */
+  function openFile(f) {
+    return callAct('console.file.get', { section: f.section, name: f.name, src: f.src || '', side: f.side || '' })
+      .then(function (j) {
+        if (!j || !j.ok) { toast('E_NOFILE', 'w'); return null; }
+        CON.current = { name: f.name, section: f.section };
+        CON.text = j.text || ''; CON.hash = j.hash || '';
+        CON.readonly = !!j.readonly; CON.side = j.side || ''; CON.src = f.src || '';
+        setTab('consoleEdit'); drawConsole();
+        return j;
+      });
+  }
+  function saveFile() {
+    if (!CON.current || CON.readonly) return Promise.resolve(null);
+    var ta = document.getElementById('hostEditor');
+    var text = ta ? ta.value : CON.text;
+    return callAct('console.file.save', { section: CON.current.section, name: CON.current.name, text: text })
+      .then(function (j) {
+        if (!j || !j.ok) { toast('E_SAVE', 'e'); return null; }
+        CON.text = text; CON.hash = j.hash || ''; toast(t('console.savedNoBak'));
+        if (j.pendingPack) toast(t('console.pendingPack'));
+        return j;
+      });
+  }
+  /* 添加：写入→刷 ts→刷段→写快照→显式推送→重绘（排查键同一套） */
+  function hostAdd(sec, name) {
+    name = String(name == null ? '' : name).trim();
+    if (!name) return Promise.resolve({ ok: false });
+    return callAct('console.add', { section: sec, name: name }).then(function (j) {
+      try {
+        localStorage.setItem('mkq_view_' + sec, JSON.stringify({ data: [{ id: j && j.item && j.item.id, name: name, ts: Date.now() }], ts: Date.now(), ver: HOST_VER }));
+      } catch (e) { }
+      toast(t('common.saved')); loadFiles('').then(drawConsole); return j;
+    });
+  }
+  function checkSection(sec) {
+    diffClear();
+    return callAct('console.check', { section: sec }).then(function (j) {
+      diffRun(sec, (j && j.rows) || []);
+      return j;
+    }).catch(function () { diffRun(sec); });
+  }
+
+  /* ---------------- Terminal 页：函数位执行，作用于网页端文件 ---------------- */
+  function termLine(s, cls) {
+    CON.out.push({ s: s, cls: cls || '' });
+    if (CON.out.length > 400) CON.out.shift();
+    var box = document.getElementById('hostTermOut');
+    if (box) { var d = document.createElement('div'); d.className = 'host-term-line ' + cls; d.textContent = s; box.appendChild(d); box.scrollTop = box.scrollHeight; }
+  }
+  function termRun() {
+    var inp = document.getElementById('hostTermIn'); if (!inp) return;
+    var cmd = String(inp.value || '').trim(); if (!cmd) return;
+    inp.value = ''; CON.hist.push(cmd); if (CON.hist.length > 100) CON.hist.shift();
+    CON.histAt = CON.hist.length;
+    termLine('$ ' + cmd, 'host-term-cmd');
+    callAct('terminal.run', { cmd: cmd, cwd: '' }).then(function (j) {
+      if (!j) return termLine('E_OFFLINE', 'host-term-err');
+      if (j.stdout) termLine(j.stdout, '');
+      if (j.stderr) termLine(j.stderr, 'host-term-err');
+      if (!j.stdout && !j.stderr) termLine('(exit ' + (j.code || 0) + ')', 'host-term-dim');
+    }).catch(function (e) { termLine(String(e || 'E_FAIL'), 'host-term-err'); });
+  }
+  /* 复制日志：输入命令 + stdout/stderr 全部回显，纯文本、不清屏、不截断 */
+  function copyLog() {
+    var txt = CON.out.map(function (o) { return o.s; }).join('\n');
+    var done = false;
+    try { done = nativeCall('clipboard', { text: txt }); } catch (e) { }
+    if (!done) {
+      try {
+        var ta = document.createElement('textarea'); ta.value = txt;
+        ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta);
+        ta.select(); done = document.execCommand('copy'); document.body.removeChild(ta);
+      } catch (e) { }
+      if (!done && navigator.clipboard) { try { navigator.clipboard.writeText(txt); done = true; } catch (e) { } }
+    }
+    toast(t('console.copied'));
+    return txt;
+  }
+
+  /* ---------------- 数据包：导出落 0/Download/，导入拉系统文件选择器 ---------------- */
+  function exportPack() {
+    return callAct('datapack.export', {}).then(function (j) {
+      if (!j || !j.ok) { toast('E_EXPORT', 'e'); return null; }
+      var publicPath = j.publicPath || ('0/Download/' + j.filename);
+      /* APP：原生原语真写到公共 Download；网页端：浏览器下载（同一 0/Download 口径） */
+      if (!IS_WEB) nativeCall('saveDownload', { name: j.filename, text: j.boxText || '' });
+      else {
+        try {
+          var blob = new Blob([j.boxText || ''], { type: 'application/json' });
+          var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+          a.download = j.filename; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        } catch (e) { }
+      }
+      var box = document.getElementById('hostPackPath');
+      if (box) box.innerHTML = '<div class="subbox">' + esc(t('data.exportPath')) + '：<code class="txt">' +
+        esc(publicPath) + '</code><br>' + esc(j.filename) + ' · ' + esc(j.bytes) + ' B · ' +
+        esc((j.manifest && j.manifest.format) || '') + '</div>';
+      toast(t('data.packOk'));
+      return j;
+    });
+  }
+  var packPickPending = false;
+  function applyPackBox(raw) {
+    if (!raw) { toast('E_IMPORT', 'e'); return; }
+    var box;
+    try { box = typeof raw === 'string' ? JSON.parse(raw.replace(/^data:[^,]*,/, '')) : raw; } catch (e) { box = null; }
+    if (!box) { toast('E_PACK', 'e'); return; }
+    /* data:application/octet-stream;base64,... 形态（原生 pickFile 回传） */
+    if (box && box.data && String(box.data).indexOf('base64,') >= 0) {
+      try {
+        var b64 = String(box.data).split('base64,')[1];
+        var s = decodeURIComponent(escape(atob(b64)));
+        box = JSON.parse(s);
+      } catch (e) { box = null; }
+    }
+    if (!box) { toast('E_PACK', 'e'); return; }
+    return callAct('datapack.import', { box: box }).then(function (j) {
+      if (!j || !j.ok) { toast('E_IMPORT', 'e'); return null; }
+      var p = document.getElementById('hostPackPath');
+      if (p) p.innerHTML = '<div class="subbox">' + esc(t('data.importDone')) + ' · ' +
+        esc((j.covered || []).join(',')) + '</div>';
+      toast(t('data.importOk')); return j;
+    });
+  }
+  function importPack() {
+    var html = '<h3>' + esc(t('data.import')) + '</h3><div class="subbox">' + esc(t('console.importHint')) + '</div>';
+    if (IS_WEB) html += '<input type="file" id="hostPackFile" class="hinp2" style="width:100%;margin-top:8px">';
+    else html += '<button class="btn g" id="hostPickGo" style="width:100%;margin-top:8px">' + esc(t('console.pickFile')) + '</button>';
+    if (!modalBox(html)) return false;
+    if (IS_WEB) {
+      var fi = document.getElementById('hostPackFile');
+      if (fi) fi.onchange = function () {
+        var f = fi.files && fi.files[0]; if (!f) return;
+        var rd = new FileReader();
+        rd.onload = function () { closeBox(); applyPackBox(String(rd.result || '')); };
+        rd.readAsText(f);
+      };
+    } else {
+      var go = document.getElementById('hostPickGo');
+      if (go) go.onclick = function () { closeBox(); packPickPending = true; nativeCall('pickFile', { maxKB: 1024 }); };
+    }
+    return true;
+  }
+  /* 原生 pickFile 回调挂到已有 __mkqCall 上，不覆盖原逻辑 */
+  function hookPickCallback() {
+    if (window.__hostPickHooked) return;
+    window.__hostPickHooked = true;
+    var orig = window.__mkqCall;
+    window.__mkqCall = function (n, r) {
+      if (packPickPending && (n === 'pickFile' || n === 'pickImage')) {
+        packPickPending = false;
+        try { applyPackBox(r); } catch (e) { }
+        return;
+      }
+      if (typeof orig === 'function') return orig(n, r);
+    };
+  }
+
+  /* ---------------- 控制台主页 ---------------- */
+  function rootDenied() {
+    return '<div class="card"><h3>' + esc(t('mod.console')) + '</h3><div class="subbox">' + esc(t('common.rootOnly')) + '</div></div>';
+  }
+  function homeHTML() {
+    var h = '<div class="card"><div class="setrow"><b>' + esc(t('console.title')) + '</b>' +
+      '<span class="tag">' + esc(t('common.rootOnly')) + '</span></div>' +
+      '<div class="subbox">' + esc(t('console.treeHint')) + ' · ' + esc(t('data.ts')) + '</div>' +
+      '<div class="row"><button class="btn ghost sm" id="hostTermEntry">' + esc(t('console.termEntry')) + '</button></div></div>';
+    SECTIONS.forEach(function (s) {
+      var list = CON.files.filter(f => f.section === s.id);
+      h += '<div class="card"><div class="setrow"><b>' + esc(t(s.key)) + '</b><span class="tag">' + esc(t(s.side)) + '</span></div>';
+      if (!list.length) h += '<div class="subbox">' + esc(t('common.noDiff')) + '</div>';
+      else list.forEach(function (f, i) {
+        h += '<div class="setrow"><span>' + esc(f.name) + '</span>' +
+          '<button class="numbox sm" data-file="' + i + '" data-sec="' + s.id + '">' + esc(t('common.open')) + '</button></div>';
+      });
+      h += '<div class="row"><button class="btn g sm" data-add="' + s.id + '">' + esc(t('common.add')) + '</button>' +
+        '<button class="btn ghost sm" data-check="' + s.id + '">' + esc(t('common.check')) + '</button></div></div>';
+    });
+    h += '<div class="card"><div class="row">' +
+      '<button class="btn g sm" id="hostPackEx">' + esc(t('data.export')) + '</button>' +
+      '<button class="btn ghost sm" id="hostPackIm">' + esc(t('data.import')) + '</button></div>' +
+      '<div id="hostPackPath"></div><div id="hostDiff" style="display:none"></div></div>';
+    return h;
+  }
+  function bindHome() {
+    document.querySelectorAll('[data-file]').forEach(function (b) {
+      b.onclick = function () {
+        var sec = b.getAttribute('data-sec'), i = Number(b.getAttribute('data-file'));
+        var f = CON.files.filter(x => x.section === sec)[i];
+        if (f) openFile(f);
+      };
+    });
+    document.querySelectorAll('[data-add]').forEach(function (b) {
+      b.onclick = function () {
+        var sec = b.getAttribute('data-add');
+        if (modalBox('<h3>' + esc(t('common.add')) + '</h3><input id="hostAddName" class="hinp2" style="width:100%">' +
+          '<button class="btn g" id="hostAddGo" style="width:100%;margin-top:8px">' + esc(t('console.save')) + '</button>')) {
+          var go = document.getElementById('hostAddGo');
+          if (go) go.onclick = function () {
+            var n = document.getElementById('hostAddName'); var v = n ? n.value : '';
+            closeBox(); hostAdd(sec, v);
+          };
+        }
+      };
+    });
+    document.querySelectorAll('[data-check]').forEach(function (b) {
+      b.onclick = function () { checkSection(b.getAttribute('data-check')); };
+    });
+    var en = document.getElementById('hostTermEntry'); if (en) en.onclick = function () { setTab('consoleTerm'); drawConsole(); };
+    var ex = document.getElementById('hostPackEx'); if (ex) ex.onclick = exportPack;
+    var im = document.getElementById('hostPackIm'); if (im) im.onclick = importPack;
+  }
+
+  /* ---------------- 编辑页（专门页面，同款版式） ---------------- */
+  function editHTML() {
+    var name = CON.current ? CON.current.name : t('console.noFile');
+    var h = '<div class="card"><div class="setrow"><b>' + esc(t('console.edit')) + '</b>' +
+      '<span class="tag">' + esc(name) + ' · ' + esc(CON.side || '') +
+      (CON.readonly ? ' · ' + esc(t('console.readonly')) : '') + '</span>' +
+      '<button class="numbox sm" id="hostBack">' + esc(t('common.back')) + '</button></div>' +
+      '<textarea id="hostEditor" class="host-editor" spellcheck="false"' + (CON.readonly ? ' readonly' : '') + '></textarea>';
+    if (!CON.readonly) h += '<div class="row"><button class="btn g" id="hostSave" style="width:100%">' + esc(t('console.save')) + '</button></div>';
+    else h += '<div class="subbox">' + esc(t('console.readonly')) + ' · ' + esc(t('data.ts')) + '</div>';
+    return h + '</div>';
+  }
+  function bindEdit() {
+    var ed = document.getElementById('hostEditor'); if (ed) ed.value = CON.text;
+    var sv = document.getElementById('hostSave'); if (sv) sv.onclick = saveFile;
+    var bk = document.getElementById('hostBack'); if (bk) bk.onclick = function () { setTab('console'); drawConsole(); };
+  }
+
+  /* ---------------- Terminal 页（编辑页同款版式 + 复制日志） ---------------- */
+  function termHTML() {
+    return '<div class="card"><div class="setrow"><b>' + esc(t('console.terminal')) + '</b>' +
+      '<span class="tag">' + esc(t('console.runHint')) + '</span>' +
+      '<button class="numbox sm" id="hostBack">' + esc(t('common.back')) + '</button></div>' +
+      '<div class="row" style="margin-bottom:8px">' +
+      '<button class="btn ghost sm" id="hostTermCopy">' + esc(t('console.copyLog')) + '</button>' +
+      '<button class="btn ghost sm" id="hostTermClear">' + esc(t('console.clear')) + '</button></div>' +
+      '<div id="hostTermOut" class="host-term"></div>' +
+      '<div class="row"><input id="hostTermIn" class="hinp2" autocomplete="off" placeholder="' + esc(t('console.input')) + '">' +
+      '<button class="btn g sm" id="hostTermSend">' + esc(t('console.send')) + '</button></div></div>';
+  }
+  function bindTerm() {
+    var out = document.getElementById('hostTermOut');
+    if (out && !out.childNodes.length) CON.out.forEach(function (o) {
+      var d = document.createElement('div'); d.className = 'host-term-line ' + o.cls; d.textContent = o.s; out.appendChild(d);
+    });
+    if (out) out.scrollTop = out.scrollHeight;
+    var send = document.getElementById('hostTermSend'); if (send) send.onclick = termRun;
+    var cp = document.getElementById('hostTermCopy'); if (cp) cp.onclick = copyLog;
+    var bk = document.getElementById('hostBack'); if (bk) bk.onclick = function () { setTab('console'); drawConsole(); };
+    var inp = document.getElementById('hostTermIn');
+    if (inp) inp.onkeydown = function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); termRun(); }
+      else if (e.key === 'ArrowUp' && CON.hist.length) { CON.histAt = Math.max(0, (CON.histAt == null ? CON.hist.length : CON.histAt) - 1); inp.value = CON.hist[CON.histAt] || ''; }
+      else if (e.key === 'ArrowDown' && CON.hist.length) { CON.histAt = Math.min(CON.hist.length, (CON.histAt == null ? CON.hist.length : CON.histAt) + 1); inp.value = CON.hist[CON.histAt] || ''; }
+    };
+    var cl = document.getElementById('hostTermClear'); if (cl) cl.onclick = function () { CON.out = []; var o = document.getElementById('hostTermOut'); if (o) o.innerHTML = ''; };
+  }
+
+  function drawConsole() {
+    if (!isRoot()) { setTab('take'); try { window.render(); } catch (e) { } return; }
+    var app = document.getElementById('app'); if (!app) return;
+    var pg = gv('tab', 'console');
+    CON.page = pg === 'consoleTerm' ? 'term' : (pg === 'consoleEdit' ? 'edit' : 'home');
+    var html = CON.page === 'term' ? termHTML() : (CON.page === 'edit' ? editHTML() : homeHTML());
+    var bind = CON.page === 'term' ? bindTerm : (CON.page === 'edit' ? bindEdit : bindHome);
+    try { window.setPill(); } catch (e) { }
+    try { window.paint(html, bind); } catch (e) { }
+  }
+
+  /* ---------------- 包装：直接进取号，控制台/Terminal 仅 root ---------------- */
+  function hook() {
+    var st = document.createElement('style'); st.id = 'hostCss';
+    st.textContent = '.hinp2{flex:1;min-width:110px;padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:13px/1.6 inherit}'
+      + '.host-diff-line{padding:4px 0;animation:cardIn .2s ease both}.btn.sm{padding:7px 10px;font-size:12.5px;border-radius:9px}'
+      + '.tag{font-size:11px;color:var(--sub)}'
+      + '.host-editor{width:100%;min-height:420px;box-sizing:border-box;padding:10px;border-radius:9px;border:1px solid var(--line);background:var(--card2);color:var(--txt);font:12.5px/1.7 monospace;resize:vertical}'
+      + '.host-term{background:#080d0e;border:1px solid var(--line);border-radius:9px;padding:9px;min-height:420px;max-height:60vh;overflow:auto;font:12px/1.6 monospace;color:#bfe9e4;white-space:pre-wrap;margin-bottom:8px}'
+      + '.host-term-line{white-space:pre-wrap;word-break:break-all}.host-term-cmd{color:#39C5BB}.host-term-err{color:#ff8996}.host-term-dim{color:#6a8380}';
+    document.head.appendChild(st);
+
+    var origNav = window.navItems;
+    window.navItems = function () {
+      var items = origNav ? origNav().slice() : [];
+      if (!isRoot()) return items;   /* 控制台与 Terminal 都只对 root 显示 */
+      var idx = items.findIndex(x => x[0] === 'me');
+      var extra = [['console', 'sliders', t('mod.console')]];
+      if (idx < 0) items = items.concat(extra); else items.splice.apply(items, [idx, 0].concat(extra));
+      return items;
+    };
+    var origRender = window.render;
+    window.render = async function () {
+      var tb = gv('tab', 'take');
+      if (tb === 'console' || tb === 'consoleEdit' || tb === 'consoleTerm') {
+        if (!isRoot()) { setTab('take'); if (origRender) await origRender(); ensureLangRow(); return; }
+        if (tb === 'console') await loadFiles('');
+        drawConsole(); return;
+      }
+      if (origRender) await origRender();
+      ensureLangRow();
+    };
+    hookI18nObserver(); hookPickCallback();
+    try { if (IS_WEB && window.__mkqI18n && window.__mkqI18n.getLang) lang = window.__mkqI18n.getLang() || lang;
+      else if (window.__mkqI18n && window.__mkqI18n.setLang) window.__mkqI18n.setLang(lang); } catch (e) { }
+    setTab('take');
+    try { window.render(); } catch (e) { }
+  }
+
+  window.__hostApi = {
+    ver: HOST_VER, variant: VARIANT, t: t, langs: LANGS, i18n: I18N,
+    getLang: function () { return lang; }, setLang: setLang, langDlg: langDlg, ensureLangRow: ensureLangRow,
+    sections: SECTIONS, drawConsole: drawConsole,
+    homeHTML: homeHTML, editHTML: editHTML, termHTML: termHTML,
+    loadFiles: loadFiles, openFile: openFile, saveFile: saveFile, hostAdd: hostAdd, checkSection: checkSection,
+    diffClear: diffClear, diffRun: diffRun, termRun: termRun, copyLog: copyLog,
+    exportPack: exportPack, importPack: importPack, applyPackBox: applyPackBox,
+    CON: CON
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hook);
+  else hook();
 })();
 
 </script>
