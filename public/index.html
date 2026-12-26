@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="UTF-8"><script>window.__APP_VER="2.21.144";</script>
+<html lang="zh-CN"><head><meta charset="UTF-8"><script>window.__APP_VER="2.21.148";</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>取号排队</title>
 <meta name="theme-color" content="#0a1113">
@@ -659,7 +659,7 @@ function stateTs(){try{const v=Number(localStorage.getItem('mkq_state_ts'));retu
 function touchState(){try{const t=Math.max(Date.now(),stateTs()+1);localStorage.setItem('mkq_state_ts',String(t));}catch(e){}}
 function setStateTs(t){try{localStorage.setItem('mkq_state_ts',String(Math.max(0,Number(t)||0)));}catch(e){}}
 function stateSyncOn(){const f=caps().features&&caps().features.stateSync;return !f||f.enabled!==false;}
-/* ===== 状态码云同步：按 namespace 分别裁决（2.21.144）=====
+/* ===== 状态码云同步：按 namespace 分别裁决（2.21.148）=====
    不让一份旧 ts 整份盖掉别的模块设置；ts 相同不动；断网静默。 */
 async function syncStateCloud(){
  if(!stateSyncOn())return;
@@ -2211,7 +2211,7 @@ window.__hostPickUpdate=function(mf){
 };
 </script>
 <script>
-/* ===== 全局 i18n 运行时 2.21.144 =====
+/* ===== 全局 i18n 运行时 2.21.148 =====
    中文 → 5 语言（zh / en / ja / ko / ru）最长匹配替换，覆盖主体全部文本；
    原始文本存在 WeakMap，切回中文还原；MutationObserver 扛住 paint() 重绘。 */
 (function () {
@@ -2339,14 +2339,14 @@ window.__hostPickUpdate=function(mf){
 
 </script>
 <script>window.__HOST_VARIANT='web';</script><script>
-/* ===== 宿主层 2.21.144（页面内模块，直接进取号） =====
+/* ===== 宿主层 2.21.148（页面内模块，直接进取号） =====
    控制台（仅 root）：主页=三分区全文件树+添加/排查+导出/导入+Terminal 入口；
    编辑页与 Terminal 页各自独立成页，同款版式；Terminal 带「复制日志（输入+输出）」；
    导出落 0/Download/ 并回显路径，导入弹窗拉系统文件选择器；
    排查比内容哈希、新轮清场、无差异也出、逐行增量。 */
 (function () {
   'use strict';
-  var HOST_VER = '2.21.144';
+  var HOST_VER = '2.21.148';
   var VARIANT = window.__HOST_VARIANT || 'full';
   var IS_WEB = VARIANT === 'web';
   if (VARIANT === 'queue') return;   /* 只有取号排队的包不挂宿主层 */
@@ -2439,14 +2439,14 @@ window.__hostPickUpdate=function(mf){
       'console.sideWeb': '网页端', 'console.sideApp': '应用端', 'console.sideData': '数据文件',
       'console.noFile': '点文件进入编辑页', 'console.pendingPack': '已标记待打包',
       'console.runHint': '运行代码请在 Terminal 输入命令', 'data.exportPath': '文件路径',
-      'data.importDone': '导入完成（按 ts 裁决）', 'data.pass': '口令',
+      'data.importDone': '导入完成（按 ts 裁决）', 'data.pass': '口令', 'data.packEntries': '包内文件',
       'console.history': '命令历史', 'console.clear': '清屏', 'common.noDiffLabel': '无差异',
       'console.copyLog': '复制日志', 'console.copied': '已复制（输入+输出）',
       'console.readonly': '只读预览', 'console.pickFile': '选择文件',
       'console.importHint': '在系统文件选择器里选数据包文件',
       'console.termEntry': '进入 Terminal', 'console.treeHint': '全部文件：网页版 / 应用端 / 数据文件',
       'console.savedNoBak': '已覆盖保存（不生成 .bak）' },
-    en: { 'console.terminal': 'Terminal', 'console.output': 'Output', 'console.input': 'Command',
+    en: { 'console.terminal': 'Terminal', 'console.output': 'Output', 'console.input': 'Command', 'data.packEntries': 'Files in pack',
       'console.send': 'Send', 'console.edit': 'Edit', 'console.save': 'Save', 'console.saved': 'Saved',
       'console.sideWeb': 'Web-side', 'console.sideApp': 'App-side', 'console.sideData': 'Data',
       'console.noFile': 'Pick a file to open the editor', 'console.pendingPack': 'Marked for next build',
@@ -2458,7 +2458,7 @@ window.__hostPickUpdate=function(mf){
       'console.importHint': 'Pick the pack in the system file picker',
       'console.termEntry': 'Open Terminal', 'console.treeHint': 'All files: web / app / data',
       'console.savedNoBak': 'Overwritten (no .bak)' },
-    ja: { 'console.terminal': 'Terminal', 'console.output': '出力', 'console.input': '入力行',
+    ja: { 'console.terminal': 'Terminal', 'console.output': '出力', 'console.input': '入力行', 'data.packEntries': 'パック内ファイル',
       'console.send': '送信', 'console.edit': '編集', 'console.save': '保存', 'console.saved': '保存しました',
       'console.sideWeb': 'ウェブ側', 'console.sideApp': 'アプリ側', 'console.sideData': 'データ',
       'console.noFile': 'ファイルを選んで編集ページへ', 'console.pendingPack': '次回ビルドに登録',
@@ -2470,7 +2470,7 @@ window.__hostPickUpdate=function(mf){
       'console.importHint': 'システムのファイル選択でパックを選ぶ',
       'console.termEntry': 'Terminal を開く', 'console.treeHint': '全ファイル：ウェブ / アプリ / データ',
       'console.savedNoBak': '上書き保存（.bak なし）' },
-    ko: { 'console.terminal': 'Terminal', 'console.output': '출력', 'console.input': '입력줄',
+    ko: { 'console.terminal': 'Terminal', 'console.output': '출력', 'console.input': '입력줄', 'data.packEntries': '팩 내 파일',
       'console.send': '보내기', 'console.edit': '편집', 'console.save': '저장', 'console.saved': '저장됨',
       'console.sideWeb': '웹 측', 'console.sideApp': '앱 측', 'console.sideData': '데이터',
       'console.noFile': '파일을 선택해 편집 페이지로', 'console.pendingPack': '다음 빌드에 표시',
@@ -2482,7 +2482,7 @@ window.__hostPickUpdate=function(mf){
       'console.importHint': '시스템 파일 선택기에서 팩을 선택',
       'console.termEntry': 'Terminal 열기', 'console.treeHint': '전체 파일: 웹 / 앱 / 데이터',
       'console.savedNoBak': '덮어쓰기 저장 (.bak 없음)' },
-    ru: { 'console.terminal': 'Terminal', 'console.output': 'Вывод', 'console.input': 'Команда',
+    ru: { 'console.terminal': 'Terminal', 'console.output': 'Вывод', 'console.input': 'Команда', 'data.packEntries': 'Файлы в пакете',
       'console.send': 'Отправить', 'console.edit': 'Правка', 'console.save': 'Сохранить', 'console.saved': 'Сохранено',
       'console.sideWeb': 'Веб-сторона', 'console.sideApp': 'Приложение', 'console.sideData': 'Данные',
       'console.noFile': 'Выберите файл для правки', 'console.pendingPack': 'В следующую сборку',
@@ -2685,9 +2685,10 @@ window.__hostPickUpdate=function(mf){
     termLine('$ ' + cmd, 'host-term-cmd');
     callAct('terminal.run', { cmd: cmd, cwd: '' }).then(function (j) {
       if (!j) return termLine('E_OFFLINE', 'host-term-err');
-      if (j.stdout) termLine(j.stdout, '');
-      if (j.stderr) termLine(j.stderr, 'host-term-err');
-      if (!j.stdout && !j.stderr) termLine('(exit ' + (j.code || 0) + ')', 'host-term-dim');
+      if (j.segments && j.segments.length) j.segments.forEach(function (g) { termLine(g.s, g.e ? 'host-term-err' : ''); });
+      else if (j.output) termLine(j.output, '');
+      else termLine('(no output)', 'host-term-dim');
+      termLine('(exit ' + (j.code || 0) + ')', 'host-term-dim');
     }).catch(function (e) { termLine(String(e || 'E_FAIL'), 'host-term-err'); });
   }
   /* 复制日志：输入命令 + stdout/stderr 全部回显，纯文本、不清屏、不截断 */
@@ -2712,19 +2713,28 @@ window.__hostPickUpdate=function(mf){
     return callAct('datapack.export', {}).then(function (j) {
       if (!j || !j.ok) { toast('E_EXPORT', 'e'); return null; }
       var publicPath = j.publicPath || ('0/Download/' + j.filename);
-      /* APP：原生原语真写到公共 Download；网页端：浏览器下载（同一 0/Download 口径） */
-      if (!IS_WEB) nativeCall('saveDownload', { name: j.filename, text: j.boxText || '' });
+      /* APP：原生原语真写单个 .ini；网页端：浏览器下载同一 .ini */
+      if (!IS_WEB) nativeCall('saveDownload', { name: j.filename, text: j.iniText || '' });
       else {
         try {
-          var blob = new Blob([j.boxText || ''], { type: 'application/json' });
-          var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(new Blob([j.iniText || ''], { type: 'text/plain;charset=utf-8' }));
           a.download = j.filename; document.body.appendChild(a); a.click(); document.body.removeChild(a);
         } catch (e) { }
       }
       var box = document.getElementById('hostPackPath');
-      if (box) box.innerHTML = '<div class="subbox">' + esc(t('data.exportPath')) + '：<code class="txt">' +
-        esc(publicPath) + '</code><br>' + esc(j.filename) + ' · ' + esc(j.bytes) + ' B · ' +
-        esc((j.manifest && j.manifest.format) || '') + '</div>';
+      if (box) {
+        var s = '<div class="subbox">' + esc(t('data.exportPath')) + '：<code class="txt">' +
+          esc(publicPath) + '</code><br>' + esc(j.filename) + ' · INI · ' +
+          esc(j.bytes) + ' B / ' + esc(j.lines) + ' 行 · sha256 ' +
+          esc(String(j.sha256 || '').slice(0, 16)) + '<br>' +
+          esc(t('data.packEntries')) + '（段 ' + esc((j.sections || []).length) + '）：<br>' +
+          esc((j.sections || []).map(function (x) {
+            return '[' + x.name + '] ' + x.lines + '行/' + x.columns + '列/' + x.count + '条'; }).join('  ')) +
+          '<br>解码直链：<code class="txt">' + esc(j.decoderUrl || '') + '</code> · Pull code ' +
+          esc(j.pullCode || '') + '</div>';
+        box.innerHTML = s;
+      }
       toast(t('data.packOk'));
       return j;
     });
@@ -2732,6 +2742,26 @@ window.__hostPickUpdate=function(mf){
   var packPickPending = false;
   function applyPackBox(raw) {
     if (!raw) { toast('E_IMPORT', 'e'); return; }
+    /* 系统文件选择器回传 {ok,data:"data:...;base64,..."}：zip 二进制直接交给函数位解压 */
+    var pickB64 = null;
+    if (raw && raw.data && String(raw.data).indexOf('base64,') >= 0) {
+      pickB64 = String(raw.data).split('base64,')[1];
+    } else if (typeof raw === 'string' && raw.indexOf('base64,') >= 0) {
+      pickB64 = raw.split('base64,')[1];
+    }
+    if (pickB64) {
+      return callAct('datapack.import', { iniB64: pickB64 }).then(function (j) {
+        if (!j || !j.ok) { toast('E_IMPORT', 'e'); return null; }
+        var p = document.getElementById('hostPackPath');
+        if (p) p.innerHTML = '<div class="subbox">' + esc(t('data.importDone')) + ' · INI ' +
+          esc(t('data.packEntries')) + ' (' + esc((j.iniFiles || []).length) + ')<br>' +
+          esc((j.iniFiles || []).map(function (x) { return '[' + x.name + '](' + (x.count || 0) + '条)'; }).join('  ')) + '<br>' +
+          '解码器：' + esc(j.decoderSource || '') + ' · ' + esc(j.decoderUrl || '') +
+          ' · ' + esc(j.decoderModes || 0) + '段/' + esc(j.decoderFields || 0) + '字段声明<br>' +
+          esc((j.covered || []).join(',')) + ' · ' + esc(JSON.stringify(j.arbitration || {})) + '</div>';
+        toast(t('data.importOk')); return j;
+      });
+    }
     var box;
     try { box = typeof raw === 'string' ? JSON.parse(raw.replace(/^data:[^,]*,/, '')) : raw; } catch (e) { box = null; }
     if (!box) { toast('E_PACK', 'e'); return; }
@@ -2754,7 +2784,7 @@ window.__hostPickUpdate=function(mf){
   }
   function importPack() {
     var html = '<h3>' + esc(t('data.import')) + '</h3><div class="subbox">' + esc(t('console.importHint')) + '</div>';
-    if (IS_WEB) html += '<input type="file" id="hostPackFile" class="hinp2" style="width:100%;margin-top:8px">';
+    if (IS_WEB) html += '<input type="file" id="hostPackFile" accept=".ini,text/plain" class="hinp2" style="width:100%;margin-top:8px">';
     else html += '<button class="btn g" id="hostPickGo" style="width:100%;margin-top:8px">' + esc(t('console.pickFile')) + '</button>';
     if (!modalBox(html)) return false;
     if (IS_WEB) {
@@ -2763,7 +2793,7 @@ window.__hostPickUpdate=function(mf){
         var f = fi.files && fi.files[0]; if (!f) return;
         var rd = new FileReader();
         rd.onload = function () { closeBox(); applyPackBox(String(rd.result || '')); };
-        rd.readAsText(f);
+        rd.readAsDataURL(f);
       };
     } else {
       var go = document.getElementById('hostPickGo');
