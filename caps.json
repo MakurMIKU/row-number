@@ -1,0 +1,693 @@
+{
+  "v": 17,
+  "primitives": {
+    "pickImage": {
+      "size": 256,
+      "quality": 0.88,
+      "maxKB": 64,
+      "format": "webp"
+    },
+    "pickFile": {
+      "maxKB": 1024
+    },
+    "toast": {},
+    "vibrate": {
+      "ms": 30
+    },
+    "clipboard": {},
+    "openUrl": {},
+    "httpGet": {
+      "maxKB": 256
+    },
+    "readConf": {},
+    "writeHot": {
+      "maxKB": 64
+    },
+    "version": {},
+    "checkPermission": {
+      "note": "查询权限是否已授予"
+    },
+    "requestPermission": {
+      "note": "申请一个系统权限"
+    },
+    "openAppSettings": {
+      "note": "打开本应用系统设置页"
+    },
+    "wake": {
+      "note": "尝试唤醒本体"
+    },
+    "ballSnap": {
+      "depth": 0,
+      "note": "按当前模式贴边并应用隐藏深度"
+    },
+    "setTextZoom": {
+      "zoom": 100,
+      "note": "三个 WebView 同步文字缩放"
+    },
+    "keepState": {
+      "note": "读取前台服务/通知权限/电池优化/渠道状态"
+    },
+    "setNotifyText": {
+      "title": "取号排队",
+      "sub": "M-LDS正在运行中",
+      "note": "随语言更新同一条通知 ID 的前两行，编码行不动"
+    },
+    "saveDownload": {
+      "path": "0/MaMkManager/SolidData/",
+      "maxKB": 4096,
+      "ack": true,
+      "maxBytes": 4194304
+    },
+    "pickFolder": {
+      "root": "0/MaMkManager",
+      "solid": "SolidData",
+      "action": "android.intent.action.OPEN_DOCUMENT_TREE",
+      "zh": "系统选目录（不套 createChooser）"
+    },
+    "solidList": {
+      "path": "0/MaMkManager/SolidData/",
+      "maxFiles": 200
+    },
+    "solidRead": {
+      "path": "0/MaMkManager/SolidData/",
+      "maxBytes": 4194304,
+      "ext": [
+        "ini",
+        "txt",
+        "json",
+        "zip"
+      ]
+    }
+  },
+  "features": {
+    "avatar": {
+      "size": 256,
+      "quality": 0.88,
+      "maxKB": 64
+    },
+    "prefix": {
+      "enabled": true,
+      "limits": {
+        "1": 5,
+        "2": 8,
+        "3": 64
+      },
+      "unit": "Unicode 码点，中文算 1 字符"
+    },
+    "notice": {
+      "syntax": "{颜色}字{N}",
+      "note": "{N} 是截断符；没有 {N} 就绘制到末尾；颜色支持中文名 / #RRGGBB / R..G..B.. 三种写法，只认表内 30 色",
+      "colors": [
+        {
+          "name": "红",
+          "hex": "#FF0000",
+          "rgb": "R255G0B0"
+        },
+        {
+          "name": "朱红",
+          "hex": "#FF3300",
+          "rgb": "R255G51B0"
+        },
+        {
+          "name": "橙红",
+          "hex": "#FF6600",
+          "rgb": "R255G102B0"
+        },
+        {
+          "name": "橙",
+          "hex": "#FF9900",
+          "rgb": "R255G153B0"
+        },
+        {
+          "name": "橙黄",
+          "hex": "#FFCC00",
+          "rgb": "R255G204B0"
+        },
+        {
+          "name": "金",
+          "hex": "#FFFF00",
+          "rgb": "R255G255B0"
+        },
+        {
+          "name": "黄",
+          "hex": "#CCFF00",
+          "rgb": "R204G255B0"
+        },
+        {
+          "name": "柠黄",
+          "hex": "#99FF00",
+          "rgb": "R153G255B0"
+        },
+        {
+          "name": "黄绿",
+          "hex": "#66FF00",
+          "rgb": "R102G255B0"
+        },
+        {
+          "name": "嫩绿",
+          "hex": "#33FF00",
+          "rgb": "R51G255B0"
+        },
+        {
+          "name": "草绿",
+          "hex": "#00FF00",
+          "rgb": "R0G255B0"
+        },
+        {
+          "name": "绿",
+          "hex": "#00FF33",
+          "rgb": "R0G255B51"
+        },
+        {
+          "name": "翠绿",
+          "hex": "#00FF66",
+          "rgb": "R0G255B102"
+        },
+        {
+          "name": "青绿",
+          "hex": "#00FF99",
+          "rgb": "R0G255B153"
+        },
+        {
+          "name": "碧绿",
+          "hex": "#00FFCC",
+          "rgb": "R0G255B204"
+        },
+        {
+          "name": "青",
+          "hex": "#39C5BB",
+          "rgb": "R57G197B187"
+        },
+        {
+          "name": "蓝青",
+          "hex": "#00CCFF",
+          "rgb": "R0G204B255"
+        },
+        {
+          "name": "水蓝",
+          "hex": "#0099FF",
+          "rgb": "R0G153B255"
+        },
+        {
+          "name": "湖蓝",
+          "hex": "#0066FF",
+          "rgb": "R0G102B255"
+        },
+        {
+          "name": "天蓝",
+          "hex": "#0033FF",
+          "rgb": "R0G51B255"
+        },
+        {
+          "name": "蓝",
+          "hex": "#0000FF",
+          "rgb": "R0G0B255"
+        },
+        {
+          "name": "靛蓝",
+          "hex": "#3300FF",
+          "rgb": "R51G0B255"
+        },
+        {
+          "name": "蓝紫",
+          "hex": "#6600FF",
+          "rgb": "R102G0B255"
+        },
+        {
+          "name": "紫",
+          "hex": "#9900FF",
+          "rgb": "R153G0B255"
+        },
+        {
+          "name": "紫红",
+          "hex": "#CC00FF",
+          "rgb": "R204G0B255"
+        },
+        {
+          "name": "品红",
+          "hex": "#FF00FF",
+          "rgb": "R255G0B255"
+        },
+        {
+          "name": "玫红",
+          "hex": "#FF00CC",
+          "rgb": "R255G0B204"
+        },
+        {
+          "name": "绯红",
+          "hex": "#FF0099",
+          "rgb": "R255G0B153"
+        },
+        {
+          "name": "胭脂",
+          "hex": "#FF0066",
+          "rgb": "R255G0B102"
+        },
+        {
+          "name": "黛红",
+          "hex": "#FF0033",
+          "rgb": "R255G0B51"
+        }
+      ]
+    },
+    "stateSync": {
+      "enabled": true,
+      "note": "进入时按账号同步状态码：本地拉取服务端码并上传本地码，按状态码自带 ts 决定覆盖，ts 相同不动"
+    },
+    "fpSegments": {
+      "enabled": true,
+      "path": "/fp",
+      "len": 5,
+      "chars": "A-Z0-9",
+      "note": "段值随机串，位置定域，只往表尾追加；删功能不删段，避免本地副本错位；APP 先拉 /fp 逐段比本地副本，段不同才真拉对应域；每段 viewKey 指明由哪个入口消费，段脏状态写 mkq_fp_segdirty",
+      "order": [
+        {
+          "seg": "queue",
+          "view": "取号栏-队列",
+          "viewKey": "status",
+          "via": "心跳 /status（与队列同源）"
+        },
+        {
+          "seg": "users",
+          "view": "管理栏-用户",
+          "viewKey": "users",
+          "via": "viewFetch /admin/users"
+        },
+        {
+          "seg": "board",
+          "view": "公告栏-节点及正文",
+          "viewKey": "board",
+          "via": "viewFetch /board"
+        },
+        {
+          "seg": "keys",
+          "view": "管理栏-秘钥",
+          "viewKey": "keys",
+          "via": "viewFetch /admin/keys"
+        },
+        {
+          "seg": "avatars",
+          "view": "管理栏-头像栏目",
+          "viewKey": "avatars",
+          "via": "viewFetch /avatar/files"
+        },
+        {
+          "seg": "status",
+          "view": "取号栏-我的号/状态",
+          "viewKey": "status",
+          "via": "心跳 /status"
+        },
+        {
+          "seg": "music",
+          "view": "（保留位·音乐已删）",
+          "viewKey": null,
+          "via": "保留位，不驱动任何拉取"
+        },
+        {
+          "seg": "data",
+          "view": "操作台-数据文件",
+          "viewKey": "data",
+          "via": "控制台 loadFiles(data)"
+        },
+        {
+          "seg": "console",
+          "view": "操作台-文件分区",
+          "viewKey": "console",
+          "via": "控制台 loadFiles(console)"
+        }
+      ]
+    },
+    "viewCache": {
+      "enabled": true,
+      "note": "显示数据按账号隔离先缓存，进 APP 先出快照再按需真拉；快照带版本标记，更新版本后失效重拉；拉取只写缓存，不重绘"
+    },
+    "keepAlive": {
+      "enabled": true,
+      "mode": "always",
+      "channel": "rn_keepalive",
+      "title": "取号排队",
+      "sub": "M-LDS正在运行中",
+      "code": {
+        "format": "XX-XXX-XXXXX",
+        "chars": "A-Z0-9",
+        "a": "2 字符，B 累计随机 10 次后换",
+        "b": "3 字符，C 累计随机 15 次后换",
+        "c": "5 字符，每 50ms 换"
+      },
+      "bootRestore": true,
+      "batteryWhitelistGuide": true,
+      "note": "服务保进程，球是客人；前两行跟语言，编码行 XX-XXX-XXXXX 不动",
+      "i18n": {
+        "zh": {
+          "title": "取号排队",
+          "sub": "M-LDS正在运行中"
+        },
+        "en": {
+          "title": "Ticket Queue",
+          "sub": "M-LDS is running"
+        },
+        "ja": {
+          "title": "番号待ち",
+          "sub": "M-LDS 稼働中"
+        },
+        "ko": {
+          "title": "번호표 대기",
+          "sub": "M-LDS 실행 중"
+        },
+        "ru": {
+          "title": "Очередь номеров",
+          "sub": "M-LDS работает"
+        }
+      }
+    },
+    "variant": {
+      "sharedVersion": "2.21.153",
+      "sharedCode": 174,
+      "full": {
+        "label": "控制台/取号工具",
+        "modules": [
+          "queue",
+          "console"
+        ]
+      },
+      "queue": {
+        "label": "只有取号排队",
+        "modules": [
+          "queue"
+        ]
+      },
+      "note": "两包共用同一 versionName 与 versionCode(序列号 173)，native.sig 同源；更新清单按变体取包"
+    },
+    "modules": {
+      "enabled": true,
+      "rootOnly": [
+        "console"
+      ],
+      "order": [
+        "queue",
+        "console"
+      ],
+      "consoleSections": [
+        "web",
+        "app",
+        "data"
+      ],
+      "note": "只做取号排队与控制台；浏览器/俱乐部不实现，总栏目以后再说",
+      "reservedOnly": [
+        "browser",
+        "club"
+      ]
+    },
+    "i18n": {
+      "enabled": true,
+      "default": "zh",
+      "langs": [
+        {
+          "id": "zh",
+          "name": "中文"
+        },
+        {
+          "id": "en",
+          "name": "English"
+        },
+        {
+          "id": "ja",
+          "name": "日本語"
+        },
+        {
+          "id": "ko",
+          "name": "한국어"
+        },
+        {
+          "id": "ru",
+          "name": "Русский язык"
+        }
+      ],
+      "setting": "我的-设置-语言",
+      "stateSync": true,
+      "notify": {
+        "title": true,
+        "sub": true,
+        "code": false,
+        "note": "通知三行只有「取号排队」「正在运行中」跟语言；XX-XXX-XXXXX 不动"
+      },
+      "fallback": "zh",
+      "note": "按文件把所有文本翻成 5 份；i18n_runtime.js 最长匹配全局替换（含设置项/按钮/toast/管理/公告/自检报告），MutationObserver 扛重绘",
+      "coverage": {
+        "phrases": 387,
+        "fullyCovered": 352,
+        "avgCharCoverage": 0.933,
+        "note": "剩余为代码拼接残片，非独立 UI 文案"
+      }
+    },
+    "console": {
+      "rootOnly": true,
+      "sections": [
+        "web",
+        "app",
+        "data"
+      ],
+      "sides": {
+        "web": "网页端",
+        "app": "应用端",
+        "data": "数据文件"
+      },
+      "actions": [
+        "add",
+        "check",
+        "open",
+        "edit",
+        "save",
+        "export",
+        "import",
+        "terminal",
+        "copyLog"
+      ],
+      "editor": {
+        "enabled": true,
+        "maxKB": 256,
+        "rollbackOnFail": true,
+        "note": "独立页面；三分区文件均可查看/预览；网页端保存即覆盖不生成 .bak；应用端只读+标记待打包；数据端按 ts 裁决；去掉运行/预览键"
+      },
+      "terminal": {
+        "enabled": true,
+        "rootOnly": true,
+        "executor": "node-function",
+        "cwd": "WEB_ROOT(网页端文件根目录)",
+        "timeoutMs": 15000,
+        "maxBufferKB": 256,
+        "stdout": true,
+        "stderr": true,
+        "history": true,
+        "note": "等价 uppcoder 控制台 Terminal；独立页面；作用于网页端文件；复制日志=输入命令+stdout/stderr 全文；仅 root"
+      },
+      "note": "控制台与 Terminal 都仅 root：导航项、页面、服务端 action 三重门禁；排查=新轮清场+无差异也出+逐行增量+比内容哈希",
+      "pages": {
+        "home": "三分区全文件树 + 添加/排查 + 导出/导入 + Terminal 入口",
+        "edit": "独立编辑页（文件树点开才进，网页端可写、应用端/数据端只读预览）",
+        "term": "独立 Terminal 页（编辑页同款版式 + 复制日志）"
+      },
+      "allFiles": {
+        "enabled": true,
+        "source": "real-fs-tree",
+        "note": "按真实目录生成：网页端(public + 函数位目录)、应用端(APK/清单/DEX/包内条目树)、数据端(五域+全部动态数据)；不硬编码样例表"
+      }
+    },
+    "dataPack": {
+      "format": "mkq-pack-ini-6",
+      "domains": [
+        "users",
+        "keys",
+        "avatars",
+        "states",
+        "board"
+      ],
+      "arbitration": "per-item ts",
+      "transientExcluded": [],
+      "packBuiltin": {
+        "enabled": false,
+        "reserved": true,
+        "note": "内置打包执行体，换平台时启用"
+      },
+      "unpackApply": {
+        "enabled": false,
+        "reserved": true,
+        "note": "解压应用执行体，换平台时启用"
+      },
+      "note": "数据包=用户数据（含全部动态数据），单个 .ini 多段组织；落 0/MaMkManager/SolidData/；[读取规则] 的 Details 直链指向仓库解码文件",
+      "allDynamic": true,
+      "encryption": {
+        "algorithm": "aes-256-gcm",
+        "key": "passphrase-derived",
+        "checksum": "sha256"
+      },
+      "export": {
+        "writeFile": true,
+        "echoPath": true,
+        "note": "真生成单个 .ini；APP 内经 saveDownload 写入已授权的 SolidData，只有原生回执 ok 才显示路径；容器侧不另立真值",
+        "primitive": "saveDownload",
+        "file": "ini",
+        "echoEntries": true,
+        "echoIniStats": true,
+        "echoSections": true,
+        "path": "0/MaMkManager/SolidData/",
+        "ack": true,
+        "dir": "0/MaMkManager/SolidData/"
+      },
+      "import": {
+        "picker": "system-file-picker",
+        "primitive": "pickFile",
+        "web": "input[type=file]",
+        "note": "弹窗→系统选择器→读 [读取规则]→按 Details 直链拉仓库解码文件→按声明解码各段→按 ts 逐条裁决（兼容旧包）",
+        "unpack": false
+      },
+      "noBak": true,
+      "container": "single-ini",
+      "innerFormat": "ini",
+      "iniSyntax": "[段名] / @array text[字段名:值1,值2,...] / 复合值 json:<base64> / [读取规则] 段用 键:值 声明字段读法",
+      "rules": {
+        "section": "读取规则",
+        "format": "键:值 声明表",
+        "Details": "解码文件直链（拉取仓库文件来运行）",
+        "Pull code": "解码器版本码，用于定位仓库中对应版本的 decode.ini",
+        "decoder": "fetch-run",
+        "fallback": "local",
+        "unknown": "skip",
+        "arbitration": "ts",
+        "note": "未来修改解码方式只改仓库 datapack/decode.ini（配合 Pull code），不用发版；拉取失败回退本地等价规则"
+      },
+      "decoder": {
+        "url": "https://raw.githubusercontent.com/MakurMIKU/row-number/main/datapack/decode.ini",
+        "code": "mkq-decode-v1",
+        "source": "remote-with-local-fallback",
+        "limitKB": 64,
+        "timeoutMs": 8000,
+        "note": "出站请求，不新增入站公网路径；只解析字段声明，不执行任意代码"
+      },
+      "storage": "0/MaMkManager/SolidData/"
+    },
+    "reserved": [
+      {
+        "name": "packBuiltin",
+        "desc": "内置打包执行体"
+      },
+      {
+        "name": "unpackApply",
+        "desc": "解压应用执行体"
+      },
+      {
+        "name": "platformLoader",
+        "desc": "换平台装载器（只换最外层）"
+      }
+    ],
+    "terminal": {
+      "enabled": true,
+      "action": "terminal.run",
+      "rootOnly": true,
+      "executor": "node-function",
+      "target": "web-side files (page-only UI)",
+      "timeoutMs": 15000,
+      "maxBufferKB": 256,
+      "publicPathsAdded": 0,
+      "page": "consoleTerm",
+      "copyLog": true
+    },
+    "hotReload": {
+      "enabled": true,
+      "mode": "mtime",
+      "scope": "node-function",
+      "note": "C 方案：函数位按 app.js 修改时间重新加载模块；覆盖文件即刻生效，不依赖平台重新部署/进程重启",
+      "publicPathsAdded": 0
+    },
+    "folderGrant": {
+      "enabled": true,
+      "root": "0/MaMkManager",
+      "solid": "0/MaMkManager/SolidData/",
+      "primitive": "pickFolder",
+      "mechanism": "ACTION_OPEN_DOCUMENT_TREE + takePersistableUriPermission",
+      "zh": "存储访问框架 · 目录持久授权",
+      "what": "系统自带选目录界面选一次 0/MaMkManager，取持久 URI；重启/升级不丢，以后新模块/新资源/新数据包都写进 SolidData",
+      "list": "solidList",
+      "read": "solidRead",
+      "write": "saveDownload",
+      "note": "不用 MANAGE_EXTERNAL_STORAGE（管理所有文件），manifest 不新增权限声明；卸载或清数据后需重选",
+      "boundary": "授权必须用户手动选一次；与 MediaStore.Downloads 不互通"
+    },
+    "repo": {
+      "owner": "MakurMIKU",
+      "name": "row-number",
+      "apk": "QH.apk",
+      "queueApk": "QH_queue.apk",
+      "manifest": "update.txt",
+      "decoder": "datapack/decode.ini",
+      "decoderCode": "mkq-decode-v1",
+      "resolve": "github-api",
+      "resolveApi": "https://api.github.com/repos/{owner}/{name}",
+      "resolveTtlMs": 300000,
+      "branchFallback": "main",
+      "rawHost": "raw.githubusercontent.com",
+      "cdnHost": "cdn.jsdelivr.net",
+      "releaseHost": "github.com",
+      "hosts": [
+        "raw.githubusercontent.com",
+        "github.com",
+        "api.github.com",
+        "cdn.jsdelivr.net",
+        "gitee.com"
+      ],
+      "zh": "仓库坐标",
+      "what": "仓库 owner/仓库名/直链 APK 名/清单名/解码文件名集中一处；默认分支由 GitHub API 运行时解析，仓库改名或换分支不用重发包",
+      "note": "直链 APK 名固定 QH.apk，不擅自改名；换仓库、换分支、换 CDN 只改本配置或环境变量"
+    },
+    "manifestSources": {
+      "enabled": true,
+      "mode": "code-best",
+      "timeoutMs": 4000,
+      "zh": "清单源择优",
+      "what": "全部源回收后按 minCode（序列号）择优，版本名只作显示；不再「第 0 源一到即定案」",
+      "sourcesFrom": "features.repo + 同源代理",
+      "note": "候选 URL 由 repo 配置运行时拼出，页面不写死 8 个域名"
+    },
+    "nativePrims": {
+      "enabled": true,
+      "list": [
+        "pickImage",
+        "pickFile",
+        "toast",
+        "vibrate",
+        "clipboard",
+        "openUrl",
+        "httpGet",
+        "readConf",
+        "writeHot",
+        "version",
+        "checkPermission",
+        "requestPermission",
+        "openAppSettings",
+        "wake",
+        "ballSnap",
+        "setTextZoom",
+        "keepState",
+        "setNotifyText",
+        "saveDownload",
+        "pickFolder",
+        "solidList",
+        "solidRead"
+      ],
+      "zh": "原生具备的动作清单",
+      "what": "DEX 里确实实现了哪些动作由配置登记；启用某动作只需在 primitives 里给它参数，不再靠编译期数组漏一个就失效",
+      "note": "配置不能凭空造出 DEX 没实现的动作：分支仍由 DEX 决定，白名单只是登记表"
+    },
+    "permissions": {
+      "enabled": true,
+      "root": "0/MaMkManager",
+      "check": "solidList",
+      "grant": "pickFolder",
+      "settings": "openAppSettings",
+      "legacy": "android.permission.WRITE_EXTERNAL_STORAGE",
+      "zh": "目录授权与权限申请",
+      "what": "控制台启动时主动查授权状态；未授权给「选文件夹」弹系统选目录；低版本另给权限申请键并消费回调；永远给「去设置页」跳转",
+      "note": "不用 MANAGE_EXTERNAL_STORAGE（管理所有文件）"
+    }
+  }
+}
