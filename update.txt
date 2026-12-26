@@ -1,6 +1,6 @@
 # 取号排队 · 更新清单（由 make_update.py 生成）
 version=2.21.148
-url=https://raw.githubusercontent.com/MakurMIKU/row-number/main/QH_full.apk
+url=https://raw.githubusercontent.com/MakurMIKU/row-number/main/QH.apk
 apkSha256=56b51dde82453d732c5e8b5e3fef97d089f96fe0d43a7d92d20e2a6f6c98b4a7
 apkSize=523945
 minVersion=2.21.148
