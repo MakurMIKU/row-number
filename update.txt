@@ -1,0 +1,26 @@
+# 取号排队 · 更新清单（由 make_update.py 生成）
+version=2.23.14
+url=https://raw.githubusercontent.com/MakurMIKU/row-number/main/QH.apk
+apkSha256=cd6769555c9380416a3897c4a7bb2717ab161d86c73a6eb36fe00b45d43defca
+apkSize=639702
+minVersion=2.23.12
+minCode=176
+nativeSha256=5983d4b2c952e80993fc4da4c9a806a604d773dad0b271a7407abeecea344921
+certSha256=30d70a17cc27162558a28cd586e97018390a3f441aa3f36b1283353299568c4e
+minSdk=21
+hot=1
+verify=apk,native,res
+res=main_ui.html,float_ui.html,ball_ui.html,caps.json
+resHashes=main_ui.html:65e752aa93164214,float_ui.html:a9667069cf893b25,ball_ui.html:4220675e0d960dab,caps.json:043ebb65ae0a5da8
+resSha256=00418fcd766af35534b8f4dd4f2affb98ba6cf576b3411c84aaf82015759da6e
+variant=both
+apkFullSha256=cd6769555c9380416a3897c4a7bb2717ab161d86c73a6eb36fe00b45d43defca
+apkFullSize=639702
+apkFullUrl=https://raw.githubusercontent.com/MakurMIKU/row-number/main/QH.apk
+apkQueueSha256=014e6277dcd0b7933418f374182bf3836bca946fa2496f8045f352d4adaf78e5
+apkQueueSize=575253
+apkQueueUrl=https://raw.githubusercontent.com/MakurMIKU/row-number/main/QH_queue.apk
+resFullHashes=main_ui.html:65e752aa93164214,float_ui.html:a9667069cf893b25,ball_ui.html:4220675e0d960dab,caps.json:043ebb65ae0a5da8
+resFullSha256=00418fcd766af35534b8f4dd4f2affb98ba6cf576b3411c84aaf82015759da6e
+resQueueHashes=main_ui.html:9306020c897a6172,float_ui.html:a9667069cf893b25,ball_ui.html:4220675e0d960dab,caps.json:753e5953145e158f
+resQueueSha256=9ef535c848ee2c09e72a94da8799c4a8da61a33d828a3d36bab9243d6b35ae20
